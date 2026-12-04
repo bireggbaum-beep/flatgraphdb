@@ -279,12 +279,19 @@ class Editor:
                              f"Doppelte IDs sind nicht erlaubt.")
 
     def _pruefe_werte(self, typ, felder):
-        """Auswahlfelder nehmen nur Werte aus dem Modell; leer = nicht gesetzt."""
+        """Auswahlfelder nehmen nur Werte aus dem Modell; leer = nicht gesetzt.
+        Streng: nur Felder, die das Modell für den Typ kennt."""
         if not (self.modell and typ in self.modell.typen):
             return
         bekannt = {f["name"]: f for f in self.modell.typen[typ]["felder"]}
         for k, v in (felder or {}).items():
             f = bekannt.get(k)
+            # Freie Felder höhlen das Modell aus: jeder legt „Qualifiziert bis“ anders
+            # an, Filter und Lückenregeln greifen nicht. Freie Angaben gehören in die
+            # Notiz. Leeren bleibt erlaubt, damit alte freie Felder sich entfernen lassen.
+            if f is None and self.strikt and v not in ("", None) and k.strip() and not k.strip().startswith("_"):
+                raise Fehler(f"„{k.strip()}“ ist kein Feld von {_anzeige(typ)} im Modell. "
+                             f"Freie Angaben gehören in die Notiz.")
             if f and f["optionen"] and not f["freitext"] and v not in ("", None) and v not in f["optionen"]:
                 raise Fehler(f"„{v}“ ist für {k} nicht vorgesehen. "
                              f"Erlaubt: {', '.join(f['optionen'])}.")

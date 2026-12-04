@@ -61,6 +61,9 @@ Auswahlfelder nehmen nur Werte aus dem Modell; „Einheit“ eines Parameters is
 Auswahl **oder** freier Text. Die **ID** (Feld `…ID`, aus SAP) ist je Typ
 eindeutig: eine schon vergebene ID wird beim Anlegen, Ändern und Import
 abgelehnt. Gleicher Name mit anderer ID ist ein anderes Objekt (zwei „Waage“).
+Ein **Feld, das das Modell für den Typ nicht kennt**, wird abgelehnt (freie
+Angaben gehören in die Notiz); ein altes freies Feld lässt sich noch leeren.
+Mit `--locker` gilt das nicht.
 
 **Streng:** Eine Verknüpfung gibt es nur, wenn das Modell das Typpaar kennt.
 Zwischen zwei Typen mit genau einer Beziehung ergänzt der Editor Art **und**

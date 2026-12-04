@@ -219,6 +219,9 @@ gespeichert. **CSV** exportiert die Tabelle, wie sie zu sehen ist.
 - **Eigenschaften** rechts als Raster Feld | Wert; Abschnitte (Gehört zu,
   Eigenschaften, Beziehungen, Über mehrere Schritte, Notiz) lassen sich
   zuklappen. Wechselt der Bereich, zeigen die Eigenschaften den Bereich selbst.
+  Felder gibt es nur, wie das Modell sie vorsieht; was dort nicht hinpasst
+  („qualifiziert bis 03/2027 laut Plan“), gehört in die **Notiz**. Ein früher
+  frei angelegtes Feld bleibt sichtbar (ⓘ), lässt sich aber nur noch leeren.
 
 ## Tasten
 

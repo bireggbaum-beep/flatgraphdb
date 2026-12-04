@@ -171,6 +171,31 @@ except Fehler:
 e.knoten_aendern(pl, felder={"PlantGXP": "GXP", "PlantID": "P-1", "PlantType": "Einzelplatz"})
 k = next(k for k in e.zustand()["knoten"] if k["ref"] == pl)
 check("Modell: gültige Werte schliessen die Lücke", k["fehlt"] == [])
+try:
+    e.knoten_aendern(pl, felder={"Qualifiziert bis": "2027-03"})
+    check("Freies Feld: ein Feld, das das Modell nicht kennt, wird abgelehnt, mit Hinweis auf die Notiz", False)
+except Fehler as f:
+    check("Freies Feld: ein Feld, das das Modell nicht kennt, wird abgelehnt, mit Hinweis auf die Notiz",
+          "Notiz" in str(f) and "Qualifiziert bis" not in e.db.get_node(pl), str(f))
+try:
+    e.knoten_anlegen("Plant", "Linie mit Extra", {"PlantID": "P-9", "Farbe": "blau"})
+    check("Freies Feld: auch beim Anlegen abgelehnt, es entsteht kein Objekt", False)
+except Fehler:
+    check("Freies Feld: auch beim Anlegen abgelehnt, es entsteht kein Objekt", e._finde("Plant", "Linie mit Extra") is None)
+# Altbestand mit einem frei angelegten Feld (vor dieser Regel entstanden)
+e.db.update_node("Plant", pl.partition("/")[2], {"Altfeld": "x"})
+try:
+    e.knoten_aendern(pl, felder={"Altfeld": ""})
+    geleert = "Altfeld" not in next(k for k in e.zustand()["knoten"] if k["ref"] == pl)["felder"]
+except Fehler:
+    geleert = False
+check("Freies Feld: ein altes freies Feld lässt sich leeren und verschwindet aus den Eigenschaften", geleert)
+e_locker = Editor.__new__(Editor); e_locker.__dict__.update(e.__dict__); e_locker.strikt = False
+try:
+    e_locker.knoten_aendern(pl, felder={"Kritikalität": "hoch"})
+except Fehler:
+    pass
+check("Freies Feld: ohne Strenge (--locker) erlaubt", e.db.get_node(pl).get("Kritikalität") == "hoch")
 
 r1, _ = e.knoten_anlegen("Raum", "Raum 1")
 eq, _ = e.knoten_anlegen("Equipment", "Autoklav")

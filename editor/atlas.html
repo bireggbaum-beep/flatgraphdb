@@ -1254,11 +1254,12 @@ function inspektor() {
     `<div class="glied"><span class="l" title="${esc(s.weg)}">${esc(s.titel)}</span><span class="w">${s.text ? esc(we[s.key].join(", ")) : we[s.key].map(x => `<span data-oeffne="${esc(x)}">${esc(nameVon(x))}</span>`).join(", ")}</span></div>`).join("") + `</div>`;
   // Eigenschaften
   h += kopf("Eigenschaften") + `<div class="karte">` +
-    [...fl, ...frei.map(x => ({name: x, titel: x}))].map(f => {
+    // alte frei angelegte Felder: sichtbar, damit nichts verloren geht, aber nur noch zum Leeren
+    [...fl, ...frei.map(x => ({name: x, titel: x, hinweis: "Nicht im Modell: bitte in die Notiz übernehmen und hier leeren."}))].map(f => {
       const v = k.felder[f.name] ?? "", wird = A.bearb === f.name;
       const w = wird ? eingabe(f, v, "i-feld") : `<span class="w${v === "" ? (k.fehlt.includes(f.name) ? " fehlt" : " leer") : ""}" data-feld="${esc(f.name)}" title="${esc(v)}">${v === "" ? (k.fehlt.includes(f.name) ? "fehlt" : "–") : esc(v)}</span>`;
       return `<div class="zeile"><span class="l" title="${esc(f.hinweis || "")}">${esc(f.titel || f.name)}${f.pflicht ? ' <span class="stern">*</span>' : ""}${f.hinweis ? ' <span style="color:var(--leise)">ⓘ</span>' : ""}</span>${w}</div>`;
-    }).join("") + `<div class="zeile"><span class="l" style="color:var(--leise)">eigenes Feld</span><span class="w leer" id="i-eigen">＋</span></div></div>`;
+    }).join("") + `</div>`;
   // Beziehungen: jede direkte Beziehung des Modells, auch leere — dort wird zugeordnet
   h += kopf("Beziehungen") + `<div>`;
   for (const s of sp.filter(s => s.pfad.length === 1)) {
@@ -1308,10 +1309,6 @@ function inspektor() {
     fe.onblur = () => speichern(true);
     if (fe.tagName === "SELECT") fe.onchange = () => speichern(true);
   }
-  $("#i-eigen").onclick = async () => {
-    const name = prompt("Name des eigenen Feldes:"); if (!name?.trim()) return;
-    A.bearb = name.trim(); k.felder[A.bearb] ??= ""; inspektor();
-  };
   el.querySelectorAll("[data-zuordnen]").forEach(b => b.onclick = () => { A.zuordnen = A.zuordnen === b.dataset.zuordnen ? null : b.dataset.zuordnen; inspektor(); $("#i-zu")?.focus(); });
   el.querySelectorAll("[data-loesen]").forEach(b => b.onclick = async () => {
     const [key, z] = b.dataset.loesen.split("|"), st = sp.find(s => s.key === key).pfad[0];
