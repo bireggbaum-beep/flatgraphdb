@@ -927,10 +927,17 @@ function ablaufZeichnen() {
   a.knoten.forEach(k => { const i = proZeile[k.ebene] = (proZeile[k.ebene] ?? -1) + 1; pos[k.ref] = {x: L0 + i * (W + GX), y: T0 + k.ebene * (H + GY)}; });
   // Schritte anderer Prozesse rechts in einer Spalte übereinander, auf Höhe des Schritts, an dem sie hängen
   const rechts = L0 + Math.max(1, ...Object.values(proZeile).map(n => n + 1)) * (W + GX) + 90, HF = 58;
+  // Ihre Mitte liegt auf dem Anschlusspunkt am eigenen Schritt: dann ist der Pfeil eine
+  // einzige waagrechte Linie. Nur wenn mehrere übereinander stehen müssen, gibt es einen Knick.
+  // Jeder Nachbar bekommt seinen eigenen Anschlusspunkt an der rechten Kante des Schritts
+  const anschluesse = {};
+  for (const f of a.fremd) if (pos[f.an]) { const l = (anschluesse[f.an] ||= []); if (!l.includes(f.ref)) l.push(f.ref); }
+  const anschluss = (an, ref) => { const l = anschluesse[an] || [ref], i = Math.max(0, l.indexOf(ref)); return pos[an].y + Math.round(H * (i + 1) / (l.length + 1)); };
+  const wunsch = f => anschluss(f.an, f.ref);
   let frei = 0;
-  for (const f of [...a.fremd].sort((x, y) => (pos[x.an]?.y ?? 0) - (pos[y.an]?.y ?? 0))) {
-    if (pos[f.ref] || !pos[f.an]) continue;
-    const y = Math.max(pos[f.an].y, frei);
+  for (const f of a.fremd.filter(f => pos[f.an]).sort((x, y) => wunsch(x) - wunsch(y))) {
+    if (pos[f.ref]) continue;
+    const y = Math.max(wunsch(f) - HF / 2, frei);
     pos[f.ref] = {x: rechts, y, fremd: true, h: HF};
     frei = y + HF + 12;
   }
@@ -953,19 +960,26 @@ function ablaufZeichnen() {
       schild(x - 6, (y1 + y2) / 2 - 9, "↺ Schleife", farbe, true);
       return linie([[p.x, y1], [x, y1], [x, y2], [q.x - 3, y2]]);
     }
-    if (q.fremd) {
-      // hinaus: rechts aus der Karte, in die Lücke darunter, rüber zur rechten Spur, zur Karte des Nachbarprozesses
-      const gx = p.x + W + GX / 2, gy = p.y + H + GY / 2 + 6, fy = q.y + HF / 2, y0 = p.y + H / 2 - 12;
-      if (warte) schild(spurRechts + 6, fy - 22, "Wartezeit", farbe);
-      return linie(aussen(k.von) ? [[p.x + W, y0], [spurRechts, y0], [spurRechts, fy], [q.x - 3, fy]]
-                                 : [[p.x + W, y0], [gx, y0], [gx, gy], [spurRechts, gy], [spurRechts, fy], [q.x - 3, fy]]);
-    }
-    if (p.fremd) {
-      // hinein: von der Karte links in die rechte Spur, hoch in die Lücke über dem Ziel, rechts in die Karte
-      const gx = q.x + W + GX / 2, gy = q.y - GY / 2 - 6, fy = p.y + HF / 2, y0 = q.y + H / 2 + 12;
-      if (warte) schild(spurRechts + 6, fy - 22, "Wartezeit", farbe);
-      return linie(aussen(k.nach) ? [[p.x, fy], [spurRechts, fy], [spurRechts, y0], [q.x + W + 3, y0]]
-                                  : [[p.x, fy], [spurRechts, fy], [spurRechts, gy], [gx, gy], [gx, y0], [q.x + W + 3, y0]]);
+    const klemme = (y, b) => Math.min(Math.max(y, b.y + 8), b.y + H - 8);
+    if (q.fremd || p.fremd) {
+      // zum oder vom Nachbarprozess: waagrecht, wenn rechts daneben keine eigene Karte steht;
+      // sonst oben bzw. unten aus der Karte und durch die Lücke zwischen den Zeilen
+      const eigenRef = q.fremd ? k.von : k.nach, fremdRef = q.fremd ? k.nach : k.von;
+      const eigen = q.fremd ? p : q, fremdK = q.fremd ? q : p, fy = fremdK.y + HF / 2, frei_ = aussen(eigenRef);
+      const py = klemme(anschluss(eigenRef, fremdRef), eigen), bx = eigen.x + W - 30;
+      const spur = spurRechts - 12 * Math.max(0, (anschluesse[eigenRef] || []).indexOf(fremdRef));
+      let punkte;
+      if (frei_) punkte = py === fy ? [[eigen.x + W, fy], [fremdK.x, fy]] : [[eigen.x + W, py], [spur, py], [spur, fy], [fremdK.x, fy]];
+      else {
+        const gy = q.fremd ? eigen.y + H + GY / 2 + 6 : eigen.y - GY / 2 - 6;
+        punkte = [[bx, q.fremd ? eigen.y + H : eigen.y], [bx, gy], [spurRechts, gy], [spurRechts, fy], [fremdK.x, fy]];
+      }
+      if (p.fremd) punkte.reverse();
+      // Pfeilspitze nicht in der Karte: letzter Punkt 3 px vor dem Rand
+      const [lx, ly] = punkte[punkte.length - 1], [vx, vy] = punkte[punkte.length - 2];
+      punkte[punkte.length - 1] = [lx - Math.sign(lx - vx) * 3, ly - Math.sign(ly - vy) * 3];
+      if (warte) schild((eigen.x + W + fremdK.x) / 2 - 31, fy - 20, "Wartezeit", farbe);
+      return linie(punkte);
     }
     const x1 = p.x + W / 2, y1 = p.y + H, x2 = q.x + W / 2, y2 = q.y;
     const gy1 = p.y + H + GY / 2;
