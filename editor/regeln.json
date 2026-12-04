@@ -21,6 +21,14 @@
     "Prozessschritt"
   ],
   "kontext_hinweis": "Diese Typen erscheinen in der Tabelle ab Werk als abgeleitete Spalte, auch wenn sie zwei Schritte entfernt sind (Raum eines Equipments über die Plant).",
+  "steckbrief": [
+    "Plant",
+    "Raum",
+    "Prozess",
+    "Prozessschritt",
+    "Dokument"
+  ],
+  "steckbrief_hinweis": "Kopfzeile über der Tabelle: die eigenen Felder des Bereichs und seine Beziehungen zu diesen Typen (wie unter „Gehört zu“ im Inspektor). Sie bleibt stehen, während der Inspektor das angeklickte Objekt zeigt.",
   "fluss": {
     "input": "benötigt Input",
     "output": "erzeugt Output",

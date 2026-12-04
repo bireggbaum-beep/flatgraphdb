@@ -68,6 +68,11 @@ button{cursor:default}
 #pfad .bereich{display:flex;align-items:center;gap:6px;flex:1;min-width:0;overflow:hidden}
 #pfad .bereich .stufe{color:var(--leise)}
 #pfad .seg{margin-left:6px}
+#steckbrief{min-height:24px;gap:14px;font-size:12px;background:var(--bg);cursor:pointer;overflow:hidden;text-overflow:ellipsis}
+#steckbrief:hover{background:var(--hover)}
+#steckbrief .sb{display:inline-flex;gap:5px}
+#steckbrief .l{color:var(--leise)}
+#steckbrief .fehlt{color:var(--rot)}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:0 10px;color:var(--gedimmt);cursor:default;border-bottom:2px solid transparent;font-size:12px}
 #typen .chip:hover{color:var(--text);background:var(--hover)}
 #typen .chip.an{color:var(--text);border-bottom-color:var(--akzent);background:var(--bg)}
@@ -243,6 +248,7 @@ textarea.notiz{display:block;width:calc(100% - 16px);margin:6px 8px 10px;min-hei
   <div class="splitter" id="sp1" title="Breite ziehen"></div>
   <main class="mitte">
     <div class="leiste" id="pfad"></div>
+    <div class="leiste" id="steckbrief" hidden title="Klick: den Bereich in den Eigenschaften zeigen"></div>
     <div class="leiste" id="typen"></div>
     <div class="leiste" id="facetten" hidden></div>
     <div class="massen" id="massen" hidden></div>
@@ -581,6 +587,19 @@ function menue(bei, punkte, titel) {
 }
 
 // --- Typen und Facetten über der Tabelle ---------------------------------
+// Eckdaten des Bereichs (welche, entscheidet der Server aus Modell und regeln.json).
+// Sie bleiben stehen, während die Eigenschaften rechts das angeklickte Objekt zeigen.
+function steckbrief() {
+  const el = $("#steckbrief"), teile = A.anker ? (A.tab?.steckbrief || []) : [];
+  el.hidden = !teile.length;
+  // lange Listen (sieben Schritte einer Linie) kürzen: die Kopfzeile ist ein Überblick, kein Inspektor
+  const kurz = w => w.length > 3 ? w.slice(0, 3).join(", ") + ` +${w.length - 3}` : w.join(", ");
+  // die ganze Liste als Tooltip, weil die Zeile am Rand abgeschnitten werden kann
+  el.innerHTML = teile.map(t => { const w = t.werte.map(v => t.text ? v : nameVon(v));
+    return `<span class="sb" title="${esc(t.titel + ": " + (t.fehlt ? "fehlt" : w.join(", ")))}"><span class="l">${esc(t.titel)}</span>` +
+      (t.fehlt ? `<span class="fehlt">fehlt</span>` : `<span class="w">${esc(kurz(w))}</span>`) + `</span>`; }).join("");
+  el.onclick = () => A.anker && oeffne(A.anker);
+}
 function typLeiste() {
   const z = A.tab?.zahlen || {};
   // Adresszeile: Bereich und die Umschalter stehen fest, die Reiter darunter dürfen scrollen
@@ -591,6 +610,7 @@ function typLeiste() {
   if (ablaufMoeglich()) h += `<span class="seg" style="margin-right:8px">${[["tabelle", "Tabelle"], ["ablauf", "Ablauf"]].map(([w, l]) =>
       `<button class="k${A.ansicht === w ? " an" : ""}" data-ansicht="${w}">${l}</button>`).join("")}</span>`;
   $("#pfad").innerHTML = h;
+  steckbrief();
   $("#typen").innerHTML = typen().map(t =>
     `<span class="chip${t === A.typ ? " an" : ""}${z[t] ? "" : " null"}" data-typ="${esc(t)}"><span class="punkt" style="background:${farbe(t)}"></span>${esc(t)} <i>${z[t] || 0}</i></span>`).join("");
   const el = $("#app");

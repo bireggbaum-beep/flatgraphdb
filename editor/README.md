@@ -84,6 +84,9 @@ beim Verknüpfen verlangt. Wer ohne diese Prüfung arbeiten will:
   kurzen feinen Weg gibt — am Prozess beteiligt ist ein Equipment, das einen
   seiner Schritte ausführt; `kontext` (Raum, Plant, Prozess, Prozessschritt)
   erscheint in der Tabelle ab Werk als Spalte, auch zwei Schritte entfernt.
+- `steckbrief` (Plant, Raum, Prozess, Prozessschritt, Dokument): zu diesen Typen
+  stehen die Beziehungen des Bereichs in der Kopfzeile über der Tabelle, neben
+  seinen eigenen Feldern (`Editor.steckbrief`, kommt mit der Tabelle).
 - `python editor/beispiel.py --bestand editor/bestand_beispiel` baut einen
   Beispielbestand: Fertigung eines Teststreifens über Chemlabor, Siebdruck
   (Ag/Carbon), Dispensieren, Trocknungen, Montage auf anderer Plant und QC

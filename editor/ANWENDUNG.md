@@ -27,6 +27,10 @@ als Tabelle nachschlagen. Alle Beispiele laufen auf dem Beispielbestand:
    Bereich gehören. Klick = diese Objekte als Zeilen.
 3. Die **Tabelle** zeigt eigene Eigenschaften und **abgeleitete Spalten** (Plant,
    Raum, Prozess, Dokumente …). Rechts der **Inspektor** des gewählten Objekts.
+   Über der Tabelle steht der **Steckbrief** des Bereichs: ID, Auswahlfelder
+   (ein leeres Pflichtfeld rot als „fehlt“), Plant, Raum, Prozess, Schritt und
+   Dokumente. Er bleibt stehen, während man in der Tabelle weiterklickt; ein
+   Klick darauf zeigt den Bereich wieder rechts.
 
 Was „gehört zu“ heißt, ergibt sich aus dem Datenmodell, niemand muss es
 pflegen: es gilt der kürzeste Weg über die erlaubten Beziehungen. Equipments

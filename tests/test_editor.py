@@ -17,6 +17,7 @@ Gegenprobe: jede Eigenschaft einzeln an einer mutierten Kopie von
 `editor/editor.py` (siehe CLAUDE.md); EDITOR_DATEI zeigt auf die Kopie.
 """
 import importlib.util
+import json
 import os
 import shutil
 import sys
@@ -602,6 +603,39 @@ check("Layout: eine Variante liegt beim Bestand und ist Vorgabe für den Typ",
 e.layout_speichern("Equipment", "Qualifizierung", None)
 check("Layout: löschen entfernt Variante und Vorgabe, keine Arbeitsdatei bleibt liegen",
       e.layouts()["Equipment"] == {"varianten": {}, "vorgabe": None} and not os.path.exists(e._layoutdatei + ".arbeit"))
+# --- Steckbrief des Bereichs über der Tabelle (#58) ---
+def _regeln_mit(**neu):
+    # regeln.json mit geänderten Einträgen als Kopie, das Original bleibt unberührt
+    with open("editor/regeln.json", encoding="utf-8") as f:
+        d = json.load(f)
+    d.update(neu)
+    pfad = os.path.join(W7, "regeln_test.json")
+    with open(pfad, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False)
+    return pfad
+sb = {t["titel"]: t for t in e.steckbrief(O["ms01"])}
+check("Steckbrief: eigene Felder ohne den Namen, ein leeres Pflichtfeld steht als „fehlt“ da",
+      sb.get("ID", {}).get("werte") == ["EQ-402"] and sb.get("Kategorie", {}).get("fehlt") is True and sb["Kategorie"]["werte"] == []
+      and "Name" not in sb, str(list(sb)))
+check("Steckbrief: Plant und Raum eines Equipments sind dieselben wie in seiner Tabellenzeile",
+      sb.get("Plant", {}).get("werte") == [O["plq"]] and sb.get("Raum", {}).get("werte") == [O["rql"]], str({k: sb[k]["werte"] for k in ("Plant", "Raum") if k in sb}))
+check("Steckbrief: die Beziehungen in der Reihenfolge der Einstellung (Plant vor Raum vor Prozess)",
+      [t for t in sb if t in ("Plant", "Raum", "Prozess", "Prozessschritt")] == ["Plant", "Raum", "Prozess", "Prozessschritt"], str(list(sb)))
+leer, _ = e.knoten_anlegen("Parameter", "Parameter ohne Sollwert", {"ParameterID": "PAR-SB", "ParameterClass": "CPP"})
+check("Steckbrief: ein leeres freiwilliges Feld fehlt ganz, damit die Zeile kurz bleibt",
+      "Sollwert" not in {t["titel"] for t in e.steckbrief(leer)})
+e.knoten_loeschen(leer)
+sb_mat = {t["titel"]: t for t in e.steckbrief(O["o_o2"])}
+check("Steckbrief: beim Material gehören „für Produkt“ und „Stufe“ dazu",
+      sb_mat.get("für Produkt", {}).get("werte") == [O["o_bga"]] and sb_mat.get("Stufe", {}).get("werte") == ["1"], str(sb_mat))
+check("Steckbrief: kommt mit der Tabelle des Bereichs, ohne Bereich ist er leer",
+      e.tabelle(O["ms01"], "Dokument")["steckbrief"] == e.steckbrief(O["ms01"]) and e.tabelle(None, "Equipment")["steckbrief"] == [])
+m_sb = Modell("editor/modell.json"); m_sb.lade_wegregeln("editor/regeln.json"); m_sb.steckbrief = ["Raum"]
+e_sb = Editor.__new__(Editor); e_sb.__dict__.update(e.__dict__); e_sb.modell = m_sb
+check("Steckbrief: welche Beziehungen, steht in regeln.json (nur Raum eingestellt → keine Plant)",
+      [t["titel"] for t in e_sb.steckbrief(O["ms01"]) if not t.get("text") and not t.get("fehlt")] == ["Raum"])
+check("Steckbrief: ein unbekannter Typ in der Einstellung wird gemeldet", "Wolke" in Modell("editor/modell.json").lade_wegregeln(
+      _regeln_mit(steckbrief=["Raum", "Wolke"])))
 # --- Materialfluss: Produkte, Herkunft, Verwendung ---
 check("Produkte: Endprodukte sind die Produkttypen, die nirgends mehr eingehen (die Dose geht in die Freigabe)",
       set(e.produkte()) == {O["o_bga"], O["m_dev"]}, str([namen[x] for x in e.produkte()]))

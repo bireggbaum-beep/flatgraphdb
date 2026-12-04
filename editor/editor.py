@@ -124,6 +124,7 @@ class Modell:
             art_merken(a)
         self.arten = list(gesehen.values())
         self.hubs, self.einzeln, self.grob, self.kontext, self.fluss = [], [], set(), [], None
+        self.steckbrief = []
         self.beschriftung = {}
         self.regeln, self.kantenfelder = [], {}      # Regel: von, art, nach; Art -> [Attribut]
         for von, art, nach, attr in paare:
@@ -158,6 +159,8 @@ class Modell:
         self.grob = {paare[x] for x in daten.get("grob", []) if x in paare}
         fehler += [x for x in daten.get("grob", []) if x not in paare]
         self.kontext = [t for t in (self.kanon_typ(x) for x in daten.get("kontext", [])) if t]
+        self.steckbrief = [t for t in (self.kanon_typ(x) for x in daten.get("steckbrief", [])) if t]
+        fehler += [x for x in daten.get("steckbrief", []) if not self.kanon_typ(x)]
         self.beschriftung = {a: v for a, v in ((self.kanon_art(x), v) for x, v in daten.get("beschriftung", {}).items()) if a}
         fehler += [x for x in daten.get("beschriftung", {}) if not self.kanon_art(x)]
         f = daten.get("fluss")
@@ -601,7 +604,8 @@ class Editor:
         for r in zeilen:
             werte[r].update(zw.get(r, {}))
         return {"zahlen": {t: len(r) for t, r in bereich.items()}, "zeilen": zeilen,
-                "spalten": spalten + zs, "werte": werte}
+                "spalten": spalten + zs, "werte": werte,
+                "steckbrief": self.steckbrief(anker) if anker else []}
 
     def umfeld(self, ref):
         """Die abgeleiteten Spalten eines einzelnen Objekts (für den Inspektor)."""
@@ -612,6 +616,42 @@ class Editor:
         werte = {s["key"]: sorted(self._gehen(ref, s["pfad"])) for s in spalten}
         zs, zw = self._produktspalten(typ, [ref])
         return {"spalten": spalten + zs, "werte": {**werte, **zw.get(ref, {})}}
+
+    def steckbrief(self, ref):
+        """Eckdaten des Bereichs für die Kopfzeile über der Tabelle: die eigenen
+        Felder ohne Name (leere Pflichtfelder als „fehlt“, leere freiwillige
+        gar nicht, damit die Zeile kurz bleibt) und die Beziehungen zu den Typen
+        unter `steckbrief` in regeln.json — dieselben Wege und Werte wie „Gehört
+        zu“ im Inspektor, nur auf diese Typen beschränkt. Welche Typen, steht
+        in der Einstellung, nicht hier."""
+        d = self.db.get_node(ref, readonly=True)
+        if d is None:
+            raise Fehler("Dieses Objekt gibt es nicht (mehr).")
+        typ = _anzeige(ref.partition("/")[0])
+        teile = []
+        if self.modell and typ in self.modell.typen:
+            t = self.modell.typen[typ]
+            for f in t["felder"]:
+                if f["name"] == t["namefeld"]:
+                    continue
+                v = d.get(f["name"])
+                if v in (None, ""):
+                    if f["pflicht"]:
+                        teile.append({"titel": f["titel"] or f["name"], "werte": [], "fehlt": True})
+                    continue
+                teile.append({"titel": f["titel"] or f["name"], "werte": [str(v)], "text": True})
+        ziele = self.modell.steckbrief if self.modell else []
+        um = self.umfeld(ref)
+        # in der Reihenfolge der Einstellung (Plant vor Raum vor Prozess …), Produktspalten zuletzt
+        rang = lambda s: ziele.index(s["typ"]) if s["typ"] in ziele and not s["key"].startswith("x:") else len(ziele)
+        for s in sorted(um["spalten"], key=rang):
+            # Produktspalten (für Produkt, Stufe) gehören beim Material dazu wie der Ort beim Equipment
+            if not s["standard"] or not (s["typ"] in ziele or s["key"].startswith("x:")):
+                continue
+            werte = um["werte"].get(s["key"], [])
+            if werte:
+                teile.append({"titel": s["titel"], "werte": werte, "text": bool(s.get("text"))})
+        return teile
 
     # --- Tabellenlayouts (wie Layout-Varianten in SAP) ---------------------
 
