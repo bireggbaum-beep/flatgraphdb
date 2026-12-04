@@ -74,7 +74,8 @@ button{cursor:pointer}
 .ablauf svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 .leiste2{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font:11px var(--mono);color:var(--gedimmt);padding:8px 14px;border-bottom:1px solid var(--linie)}
 .leiste2 i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-.karte2{position:absolute;background:var(--fl);border:1px solid var(--linie2);border-left:4px solid var(--leise);border-radius:7px;padding:7px 9px;cursor:pointer;overflow:hidden;box-sizing:border-box}
+.pfl{position:absolute;z-index:3;background:var(--bg);border:1px solid;border-radius:3px;padding:0 5px;font:10.5px/16px var(--mono);white-space:nowrap;pointer-events:none}
+.karte2{position:absolute;z-index:1;background:var(--fl);border:1px solid var(--linie2);border-left:4px solid var(--leise);border-radius:7px;padding:7px 9px;cursor:pointer;overflow:hidden;box-sizing:border-box}
 .karte2:hover{border-color:var(--leise)}
 .karte2.aktiv{outline:2px solid var(--akzent)}
 .karte2.fremd{background:transparent;border-style:dashed;border-left-width:1px;color:var(--gedimmt)}
@@ -918,43 +919,65 @@ function importDialog(text) {
 // --- Ablauf eines Prozesses ----------------------------------------------------
 const TYPFARBE = {"Prüfung / IPC (Gate)": "#e6b85a", "Lagerung / Wartezeit": "#5aa9e6", "Freigabe": "#4fbf8a"};
 function ablaufZeichnen() {
-  // Von oben nach unten: lange Prozesse scrollen wie eine Liste, Parallelen stehen nebeneinander
-  const el = $("#tafel"), a = A.ablauf, W = 230, H = 92, GX = 28, GY = 46, kurz = r => nameVon(r);
-  // Eigene Schritte in Zeilen nach Ebene; Schritte anderer Prozesse rechts daneben,
-  // auf Höhe des Schritts, an dem sie hängen — sonst kreuzten ihre Linien den Ablauf
-  const L0 = 70, pos = {}, proZeile = {};
-  a.knoten.forEach(k => { const i = proZeile[k.ebene] = (proZeile[k.ebene] ?? -1) + 1; pos[k.ref] = {x: L0 + i * (W + GX), y: k.ebene * (H + GY)}; });
-  // übereinander gestapelt, damit keine Linie eine Karte kreuzt
-  const rechts = L0 + Math.max(1, ...Object.values(proZeile).map(n => n + 1)) * (W + GX) + 50, HF = 58;
+  // Von oben nach unten: lange Prozesse scrollen wie eine Liste, Parallelen stehen nebeneinander.
+  // Linien nur senkrecht und waagrecht und nur in den Zwischenräumen, Beschriftungen als
+  // Schild mit eigenem Hintergrund — nichts verschwindet hinter einer Karte.
+  const el = $("#tafel"), a = A.ablauf, W = 230, H = 92, GX = 40, GY = 50, kurz = r => nameVon(r);
+  const L0 = 130, T0 = 30, pos = {}, proZeile = {};
+  a.knoten.forEach(k => { const i = proZeile[k.ebene] = (proZeile[k.ebene] ?? -1) + 1; pos[k.ref] = {x: L0 + i * (W + GX), y: T0 + k.ebene * (H + GY)}; });
+  // Schritte anderer Prozesse rechts in einer Spalte übereinander, auf Höhe des Schritts, an dem sie hängen
+  const rechts = L0 + Math.max(1, ...Object.values(proZeile).map(n => n + 1)) * (W + GX) + 90, HF = 58;
   let frei = 0;
   for (const f of [...a.fremd].sort((x, y) => (pos[x.an]?.y ?? 0) - (pos[y.an]?.y ?? 0))) {
     if (pos[f.ref] || !pos[f.an]) continue;
     const y = Math.max(pos[f.an].y, frei);
     pos[f.ref] = {x: rechts, y, fremd: true, h: HF};
-    frei = y + HF + 10;
+    frei = y + HF + 12;
   }
   const hv = p => p.h || H;
-  const breite = Math.max(...Object.values(pos).map(p => p.x)) + W + 20, hoehe = Math.max(...Object.values(pos).map(p => p.y + hv(p))) + 20;
+  const breite = Math.max(...Object.values(pos).map(p => p.x)) + W + 20, hoehe = Math.max(...Object.values(pos).map(p => p.y + hv(p))) + 30;
+  const spurRechts = rechts - 75, schilder = [];
+  // Rechts aussen in ihrer Zeile: dann führt der Pfeil zum Nachbarprozess direkt waagrecht hinüber
+  const aussen = r => !a.knoten.some(k => pos[k.ref].y === pos[r].y && pos[k.ref].x > pos[r].x);
+  let schleifen = 0;
+  const schild = (x, y, text, farbe, rechtsbuendig) => schilder.push(
+    `<div class="pfl" style="${rechtsbuendig ? `right:${breite - x}px` : `left:${x}px`};top:${y}px;color:${farbe};border-color:${farbe}">${esc(text)}</div>`);
   const pfeile = a.kanten.filter(k => pos[k.von] && pos[k.nach]).map(k => {
     const p = pos[k.von], q = pos[k.nach];
     const warte = /Wartezeit/.test(k.uebergang || ""), farbe = k.schleife ? "#c792ea" : warte ? "#5aa9e6" : "#8f877f";
-    const strich = k.schleife ? 'stroke-dasharray="4 4"' : warte ? 'stroke-dasharray="5 4"' : "", spitze = k.schleife ? "spitze2" : "spitze";
-    if (k.schleife) {
-      // Rückführung links aussen herum nach oben
-      const x = Math.min(p.x, q.x) - 45;
-      return `<path d="M${p.x},${p.y + H / 2} C${x},${p.y + H / 2} ${x},${q.y + H / 2} ${q.x - 2},${q.y + H / 2}" stroke="${farbe}" ${strich} fill="none" marker-end="url(#${spitze})"/>` +
-        `<text x="${x - 4}" y="${(p.y + q.y + H) / 2}" fill="${farbe}" font-size="14" text-anchor="middle"><title>Schleife (Rückführung)</title>↺</text>`;
+    const strich = k.schleife ? 'stroke-dasharray="4 4"' : warte ? 'stroke-dasharray="6 4"' : "", spitze = k.schleife ? "spitze2" : warte ? "spitze3" : "spitze";
+    const linie = punkte => `<polyline points="${punkte.map(([x, y]) => `${x},${y}`).join(" ")}" stroke="${farbe}" stroke-width="1.5" ${strich} fill="none" marker-end="url(#${spitze})"/>`;
+    if (k.schleife || (!p.fremd && !q.fremd && q.y <= p.y)) {
+      // Rückführung in einer eigenen Spur links
+      const x = L0 - 34 - (schleifen++) * 12, y1 = p.y + H / 2, y2 = q.y + H / 2;
+      schild(x - 6, (y1 + y2) / 2 - 9, "↺ Schleife", farbe, true);
+      return linie([[p.x, y1], [x, y1], [x, y2], [q.x - 3, y2]]);
     }
-    if (p.fremd || q.fremd) {
-      // waagrecht zwischen Ablauf und Nachbarprozess
-      // hinein etwas tiefer, hinaus etwas höher, damit sich beide Richtungen nicht decken
-      const vor = p.x < q.x, x1 = vor ? p.x + W : p.x, x2 = vor ? q.x - 2 : q.x + W + 2, d = p.fremd ? 10 : -10;
-      const y1 = p.y + hv(p) / 2 + (p.fremd ? 0 : d), y2 = q.y + hv(q) / 2 + (q.fremd ? 0 : d), m = (x1 + x2) / 2;
-      return `<path d="M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}" stroke="${farbe}" ${strich} fill="none" marker-end="url(#${spitze})"/>`;
+    if (q.fremd) {
+      // hinaus: rechts aus der Karte, in die Lücke darunter, rüber zur rechten Spur, zur Karte des Nachbarprozesses
+      const gx = p.x + W + GX / 2, gy = p.y + H + GY / 2 + 6, fy = q.y + HF / 2, y0 = p.y + H / 2 - 12;
+      if (warte) schild(spurRechts + 6, fy - 22, "Wartezeit", farbe);
+      return linie(aussen(k.von) ? [[p.x + W, y0], [spurRechts, y0], [spurRechts, fy], [q.x - 3, fy]]
+                                 : [[p.x + W, y0], [gx, y0], [gx, gy], [spurRechts, gy], [spurRechts, fy], [q.x - 3, fy]]);
     }
-    const x1 = p.x + W / 2, y1 = p.y + H, x2 = q.x + W / 2, y2 = q.y, m = (y1 + y2) / 2;
-    return `<path d="M${x1},${y1} C${x1},${m} ${x2},${m} ${x2},${y2 - 2}" stroke="${farbe}" ${strich} fill="none" marker-end="url(#${spitze})"/>` +
-      (warte ? `<text x="${(x1 + x2) / 2 + 6}" y="${m + 3}" fill="${farbe}" font-size="10" font-family="monospace">warten</text>` : "");
+    if (p.fremd) {
+      // hinein: von der Karte links in die rechte Spur, hoch in die Lücke über dem Ziel, rechts in die Karte
+      const gx = q.x + W + GX / 2, gy = q.y - GY / 2 - 6, fy = p.y + HF / 2, y0 = q.y + H / 2 + 12;
+      if (warte) schild(spurRechts + 6, fy - 22, "Wartezeit", farbe);
+      return linie(aussen(k.nach) ? [[p.x, fy], [spurRechts, fy], [spurRechts, y0], [q.x + W + 3, y0]]
+                                  : [[p.x, fy], [spurRechts, fy], [spurRechts, gy], [gx, gy], [gx, y0], [q.x + W + 3, y0]]);
+    }
+    const x1 = p.x + W / 2, y1 = p.y + H, x2 = q.x + W / 2, y2 = q.y;
+    const gy1 = p.y + H + GY / 2;
+    let punkte;
+    if (Math.round((q.y - p.y) / (H + GY)) <= 1) punkte = x1 === x2 ? [[x1, y1], [x2, y2 - 3]] : [[x1, y1], [x1, gy1], [x2, gy1], [x2, y2 - 3]];
+    else {
+      // über mehrere Ebenen: in der Spalten-Lücke links vom Ziel nach unten
+      const gx = q.x - GX / 2, gy2 = q.y - GY / 2;
+      punkte = [[x1, y1], [x1, gy1], [gx, gy1], [gx, gy2], [x2, gy2], [x2, y2 - 3]];
+    }
+    if (warte) schild(x2 + 7, y2 - GY / 2 + 4, "Wartezeit", farbe);
+    return linie(punkte);
   }).join("");
   const karte = (k) => {
     const p = pos[k.ref], f = TYPFARBE[k.typ] || "var(--leise)";
@@ -975,9 +998,9 @@ function ablaufZeichnen() {
     `<span style="color:#5aa9e6">- - Wartezeit</span><span style="color:#c792ea">- - Schleife</span>` +
     `<button class="k" id="ab-bearb" style="margin-left:auto">Ablauf bearbeiten</button></div>` +
     (a.knoten.length ? `<div class="ablauf" style="width:${breite}px;height:${hoehe}px"><svg width="${breite}" height="${hoehe}">` +
-      `<defs><marker id="spitze" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8f877f"/></marker>` +
-      `<marker id="spitze2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c792ea"/></marker></defs>${pfeile}</svg>` +
-      a.knoten.map(karte).join("") + fremd + `</div>` : `<div class="leerhinweis">Dieser Prozess hat noch keine Schritte.<br><br>„Ablauf bearbeiten“ legt sie als Liste an.</div>`);
+      `<defs>${[["spitze", "#8f877f"], ["spitze2", "#c792ea"], ["spitze3", "#5aa9e6"]].map(([id, f]) =>
+        `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${f}"/></marker>`).join("")}</defs>${pfeile}</svg>` +
+      a.knoten.map(karte).join("") + fremd + schilder.join("") + `</div>` : `<div class="leerhinweis">Dieser Prozess hat noch keine Schritte.<br><br>„Ablauf bearbeiten“ legt sie als Liste an.</div>`);
   $("#ab-bearb").onclick = ablaufDialog;
 }
 $("#tafel").addEventListener("click", ev => {

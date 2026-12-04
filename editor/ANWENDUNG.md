@@ -87,8 +87,9 @@ Ist ein Prozess der Bereich und sind Prozessschritte die Zeilen, schaltet
 - Jede Karte ist ein Schritt mit **Schritttyp** (Farbe links: grau Fertigung,
   gelb Prüfung/IPC, blau Lagerung/Wartezeit, grün Freigabe), Equipment, Input
   (⇢) und Output (⇠). **Start** und **Ende** sind markiert.
-- Pfeile: durchgezogen normal, blau gestrichelt **Wartezeit**, violett ↺
-  **Schleife** (Rückführung, zählt nicht für die Reihenfolge).
+- Pfeile nur senkrecht und waagrecht, immer zwischen den Karten: durchgezogen
+  normal, blau gestrichelt mit Schild **Wartezeit**, violett links herum
+  **↺ Schleife** (Rückführung, zählt nicht für die Reihenfolge).
 - Rechts daneben, gestrichelt: woher ein Schritt aus einem **anderen Prozess**
   kommt und wohin er weitergeht (Sensorlösung aus dem Chemlab, Kalibrierung,
   Montage). Klick öffnet den Schritt.
