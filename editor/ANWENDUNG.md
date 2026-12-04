@@ -13,13 +13,14 @@ als Tabelle nachschlagen. Alle Beispiele laufen auf dem Beispielbestand:
  Seitenleiste            Typ-Leiste über der Tabelle        rechts
  PRIMÄR: worum geht es   SEKUNDÄR: was soll ich sehen       DETAIL
  ─────────────────────   ────────────────────────────────   ─────────
- Produkte Endprodukt ▸ Komponente
- Ort      Raum ▸ Plant   Equipment 5 · Prozessschritt 7 …   Inspektor
- Prozesse Prozess ▸ Schritt
+ Produkte      Endprodukt ▸ Komponente
+ Organisation  Plant ▸ Equipment   Equipment 5 · Prozessschritt 7 …   Inspektor
+ Ort           Raum ▸ Equipment
+ Prozesse      Prozess ▸ Schritt
  oder ein beliebiges Objekt („Als Bereich →“) oder „Alle Objekte“
 ```
 
-1. **Primär** wählen: links einen Raum, eine Plant, einen Prozess, einen Schritt –
+1. **Primär** wählen: links eine Plant, einen Raum, ein Equipment, einen Prozess, einen Schritt –
    oder „Alle Objekte“. Jedes andere Objekt wird Primär über **Als Bereich →** im
    Inspektor.
 2. **Sekundär** wählen: über der Tabelle steht je Typ, wie viele Objekte zum
@@ -37,7 +38,7 @@ ist ein Equipment, das einen seiner Schritte ausführt.
 
 | Frage | Primär | Sekundär | in der Tabelle |
 |---|---|---|---|
-| Liste aller Equipments der Linie 1 | Ort › Siebdruckraum › *Sensorfertigung Linie 1* | Equipment | – |
+| Liste aller Equipments der Linie 1 | Organisation › *Sensorfertigung Linie 1* | Equipment | – |
 | Welche Equipments sind am Prozess beteiligt? | Prozesse › *Elektrodenfertigung* | Equipment | – |
 | Welche Schritte hat der Prozess, in welcher Reihenfolge? | Prozesse › *Elektrodenfertigung* (aufklappen) | Prozessschritt | Reihenfolge steht links im Baum |
 | CPPs im Prozess und wer sie regelt | Prozesse › *Elektrodenfertigung* | Parameter | Facette Klasse = CPP, Spalte Equipment |
@@ -192,7 +193,7 @@ gespeichert. **CSV** exportiert die Tabelle, wie sie zu sehen ist.
 ## Bedienung wie am Desktop
 
 - **Aufbau:** oben die Werkzeugleiste, links der Baum (Abschnitte Produkte,
-  Ort, Prozesse lassen sich zuklappen), in der Mitte die Adresszeile
+  Organisation, Ort, Prozesse lassen sich zuklappen), in der Mitte die Adresszeile
   (Bereich, Umschalter Tabelle | Ablauf bzw. Herkunft | Verwendung), darunter
   die Reiter je Typ (ausgegraut: im Bereich nicht vorhanden) und die Tabelle,
   rechts die Eigenschaften, unten die Statusleiste (Bereich, Zeilen, Auswahl,

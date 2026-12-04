@@ -9,8 +9,8 @@ Der Bestand liegt in `editor/bestand/` (nicht im Git). Dunkles Design.
 
 **Startseite ist der Fertigungsatlas** (`atlas.html`, dunkles Desktop-Design:
 dichte Tabelle, Werkzeug- und Statusleiste, Kontextmenü, verschiebbare
-Bereiche): links Primär (Ort: Raum ›
-Plant, Prozesse: Prozess › Schritt, oder ein beliebiges Objekt), oben Sekundär
+Bereiche): links Primär (Organisation: Plant ›
+Equipment, Ort: Raum › Equipment, Prozesse: Prozess › Schritt, oder ein beliebiges Objekt), oben Sekundär
 (welcher Typ als Zeilen), in der Mitte die Tabelle mit eigenen und abgeleiteten
 Spalten, rechts der Inspektor zum Pflegen und Zuordnen. Tabellenlayouts sind
 Varianten je Typ und liegen beim Bestand (`layouts.json`). **Produkte:**

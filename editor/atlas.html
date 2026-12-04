@@ -267,9 +267,11 @@ const A = {
   ansicht: "tabelle", ablauf: null,   // Prozess als Bereich, Zeilen Prozessschritte: auch als Ablauf
 };
 // Die Bäume der Seitenleiste: oben → darunter; was darunter gehört, rechnet der
-// Server aus dem Modell (Raum ▸ Plant über die Equipments).
+// Server aus dem Modell. Organisation und Ort getrennt: eine Plant steht nicht
+// in einem Raum, beide fassen Equipments zusammen (wie Funktionsplatz und Raum in SAP).
 const BAEUME = [{titel: "Produkte", oben: "Material", unten: "Material", art: "produkte"},
-                {titel: "Ort", oben: "Raum", unten: "Plant"},
+                {titel: "Organisation", oben: "Plant", unten: "Equipment"},
+                {titel: "Ort", oben: "Raum", unten: "Equipment"},
                 {titel: "Prozesse", oben: "Prozess", unten: "Prozessschritt"}];
 const FARBEN = ["#d08770", "#5e9fd8", "#6aab73", "#b48ead", "#d4a95a", "#56a8a5", "#c87591", "#8fa1b3", "#a7b85a", "#c98a5a"];
 
@@ -451,9 +453,10 @@ function seite() {
       if (auf) h += ki.map(u => eintrag(u, nameVon(u), "", "kind")).join("");
     }
     if (ohne.length) {
-      const auf = A.offen["ohne:" + b.unten] ?? ohne.includes(A.anker);
-      A.aufJetzt["ohne:" + b.unten] = auf;
-      h += `<div class="eintrag" data-auf="ohne:${esc(b.unten)}"><span class="pfeil">${auf ? "▾" : "▸"}</span><span class="nm" style="color:var(--leise)">ohne ${esc(b.oben)}</span><span class="zahl">${ohne.length}</span></div>`;
+      // je Baum, nicht je Typ: Organisation und Ort haben beide Equipment darunter
+      const auf = A.offen["ohne:" + b.titel] ?? ohne.includes(A.anker);
+      A.aufJetzt["ohne:" + b.titel] = auf;
+      h += `<div class="eintrag" data-auf="ohne:${esc(b.titel)}"><span class="pfeil">${auf ? "▾" : "▸"}</span><span class="nm" style="color:var(--leise)">ohne ${esc(b.oben)}</span><span class="zahl">${ohne.length}</span></div>`;
       if (auf) h += ohne.map(u => eintrag(u, nameVon(u), "", "kind")).join("");
     }
     if (!b.art) h += `<button class="dazu" data-neu="${esc(b.oben)}">＋ ${esc(b.oben)} anlegen</button>`;
