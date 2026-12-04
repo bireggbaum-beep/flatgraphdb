@@ -969,7 +969,7 @@ function inspektor() {
     [...fl, ...frei.map(x => ({name: x, titel: x}))].map(f => {
       const v = k.felder[f.name] ?? "", wird = A.bearb === f.name;
       const w = wird ? eingabe(f, v, "i-feld") : `<span class="w${v === "" ? (k.fehlt.includes(f.name) ? " fehlt" : " leer") : ""}" data-feld="${esc(f.name)}" title="${esc(v)}">${v === "" ? (k.fehlt.includes(f.name) ? "fehlt" : "–") : esc(v)}</span>`;
-      return `<div class="zeile"><span class="l">${esc(f.titel || f.name)}${f.pflicht ? ' <span class="stern">*</span>' : ""}</span>${w}</div>`;
+      return `<div class="zeile"><span class="l" title="${esc(f.hinweis || "")}">${esc(f.titel || f.name)}${f.pflicht ? ' <span class="stern">*</span>' : ""}${f.hinweis ? ' <span style="color:var(--leise)">ⓘ</span>' : ""}</span>${w}</div>`;
     }).join("") + `<div class="zeile"><span class="l" style="color:var(--leise)">eigenes Feld</span><span class="w leer" id="i-eigen">＋</span></div></div>`;
   // Beziehungen: jede direkte Beziehung des Modells, auch leere — dort wird zugeordnet
   h += `<div class="abschn"><span>Beziehungen</span></div>`;

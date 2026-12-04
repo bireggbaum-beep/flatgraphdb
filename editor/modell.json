@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Medizintechnik Fertigungsgraph Metamodell",
-  "description": "Striktes JSON-Schema mit expliziten Beziehungspaaren (fromType -> relation -> toType). Referenz: datenmodell.pdf (22 Paare); Abweichung: Raum am Equipment statt an der Plant (Edge_Equipment_StehtIn_Raum).",
+  "description": "Striktes JSON-Schema mit expliziten Beziehungspaaren (fromType -> relation -> toType). Referenz: datenmodell.pdf (22 Paare); Abweichung: Raum am Equipment statt an der Plant (Edge_Equipment_StehtIn_Raum); Ergänzung: Qualifizierungsstatus am Equipment (aus SAP).",
   "type": "object",
   "required": [
     "nodes",
@@ -266,6 +266,15 @@
                 "Kat 4"
               ],
               "title": "Kategorie"
+            },
+            "EquipmentQualificationStatus": {
+              "type": "string",
+              "title": "Qualifizierungsstatus",
+              "enum": [
+                "PROD",
+                "INIT"
+              ],
+              "description": "Aus SAP (führend): PROD = qualifiziert und produktiv, INIT = noch nicht freigegeben. Per Import übernehmen, nicht hier pflegen. Ergänzt am 04.12.2026, nicht im datenmodell.pdf."
             }
           }
         }

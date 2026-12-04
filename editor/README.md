@@ -33,7 +33,10 @@ Input und als Output) werden getrennte Spalten.
 `editor/datenmodell.pdf`; `tests/test_editor.py` vergleicht die 22 Typpaare und
 die Attribute wörtlich damit. **Eine bewusste Abweichung** (28.10.2026): der Raum
 hängt am Equipment („Equipment steht in Raum“ statt „Plant steht in Raum“), wie
-in SAP; die Räume einer Plant ergeben sich über ihre Equipments. Fehlende Pflichtfelder erscheinen als Lücke (rotes
+in SAP; die Räume einer Plant ergeben sich über ihre Equipments. Ergänzt (04.12.2026):
+**Qualifizierungsstatus** am Equipment (PROD / INIT). Führend ist SAP; das Feld
+wird per Import übernommen, Datum und Intervall bewusst nicht, solange es dafür
+keine führende Quelle gibt — sonst würde der Atlas selbst zur Quelle. Fehlende Pflichtfelder erscheinen als Lücke (rotes
 „!“, Filter „Datenqualität“), erzwungen werden sie beim Anlegen nicht.
 Auswahlfelder nehmen nur Werte aus dem Modell; „Einheit“ eines Parameters ist
 Auswahl **oder** freier Text. Die **ID** (Feld `…ID`, aus SAP) ist je Typ

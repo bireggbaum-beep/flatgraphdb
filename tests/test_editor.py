@@ -439,6 +439,8 @@ PDF_ATTR = {  # Typ: {Eigenschaft: (Beschriftung, Auswahlwerte oder None)}
                   "ParameterTargetValue": ("Sollwert", None), "ParameterAcceptanceRange": ("Tolerance", None),
                   "ParameterUnit": ("Einheit", ["°C", "bar", "sec", "min", "h", "rpm", "l", "g", "mg", "kg", "l/min", "%", "%rH"]),
                   "ParameterControlType": ("Kontrollart", ["Closed Loop", "Logged"])}}
+# Ergänzung (04.12.2026): Qualifizierungsstatus aus SAP am Equipment
+PDF_ATTR["Equipment"]["EquipmentQualificationStatus"] = ("Qualifizierungsstatus", ["PROD", "INIT"])
 ist_attr = {t: {f["name"]: (f["titel"], f["optionen"]) for f in mm.typen[t]["felder"]} for t in mm.typen}
 check("Referenz-PDF: alle Eigenschaften mit Beschriftung und Auswahlwerten stimmen mit dem Datenmodell überein",
       ist_attr == PDF_ATTR, str([t for t in PDF_ATTR if ist_attr.get(t) != PDF_ATTR[t]]))

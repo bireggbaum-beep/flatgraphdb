@@ -66,7 +66,7 @@ def bauen(ed):
           ("ps01", "Potentiostat PS-01", "EQ-401", "Kat 3", "plq", "rql"), ("ms01", "Mikroskop MS-01", "EQ-402", "Kat 2", "plq", "rql"),
           ("kl01", "Klimaschrank Stabilität KL-01", "EQ-403", "Kat 3", "plq", "rqk")]
     for k, n, i, kat, pl, raum in eq:
-        o(k, "Equipment", n, EquipmentID=i, EquipmentGXP="GXP", EquipmentCategory=kat)
+        o(k, "Equipment", n, EquipmentID=i, EquipmentGXP="GXP", EquipmentCategory=kat, EquipmentQualificationStatus="PROD")
         v(k, "ist Teil von", pl)
         v(k, "steht in", raum)
     for e_, m_ in [("sd01", "druckluft"), ("dp01", "druckluft"), ("tr02", "stickstoff"), ("rw01", "reinstw"), ("ma01", "druckluft"), ("sn01", "druckluft")]:
@@ -244,7 +244,9 @@ def o2_analysator(O, o, v):
                                    ("e_gd", "Dispenser Glukose GD-01", "EQ-506", "Kat 3", "pl_glu", "r_bge"),
                                    ("e_mp", "Montagearbeitsplatz MP-01", "EQ-507", "Kat 2", "pl_end", "r_end"),
                                    ("e_fp", "Funktionsprüfstand FP-01", "EQ-508", "Kat 3", "pl_end", "r_end")]:
-        o(k, "Equipment", n, EquipmentID=i, EquipmentGXP="GXP", EquipmentCategory=kat)
+        # Die neue Glukose-Linie ist noch nicht freigegeben (SAP-Status INIT)
+        o(k, "Equipment", n, EquipmentID=i, EquipmentGXP="GXP", EquipmentCategory=kat,
+          EquipmentQualificationStatus="INIT" if pl == "pl_glu" or k == "e_vis" else "PROD")
         v(k, "ist Teil von", pl)
         v(k, "steht in", raum)
     for k, n, i, pl in [("p_pool", "Basislösung (Pool) ansetzen", "PR-210", "plc"), ("p_lo2", "Sensorlösung O2 herstellen", "PR-211", "plc"),
