@@ -17,20 +17,21 @@ als Tabelle nachschlagen. Alle Beispiele laufen auf dem Beispielbestand:
  Organisation  Plant ▸ Equipment   Equipment 5 · Prozessschritt 7 …   Inspektor
  Ort           Raum ▸ Equipment
  Prozesse      Prozess ▸ Schritt
- oder ein beliebiges Objekt („Als Bereich →“) oder „Alle Objekte“
+ oder ein beliebiges Objekt („Als Bereich“) oder „Alle Objekte“
 ```
 
 1. **Primär** wählen: links eine Plant, einen Raum, ein Equipment, einen Prozess, einen Schritt –
-   oder „Alle Objekte“. Jedes andere Objekt wird Primär über **Als Bereich →** im
-   Inspektor.
+   oder „Alle Objekte“. Jedes andere Objekt wird Primär über **Als Bereich** in
+   den Eigenschaften.
 2. **Sekundär** wählen: über der Tabelle steht je Typ, wie viele Objekte zum
    Bereich gehören. Klick = diese Objekte als Zeilen.
 3. Die **Tabelle** zeigt eigene Eigenschaften und **abgeleitete Spalten** (Plant,
    Raum, Prozess, Dokumente …). Rechts der **Inspektor** des gewählten Objekts.
-   Über der Tabelle steht der **Steckbrief** des Bereichs: ID, Auswahlfelder
+   Neben dem Namen des Bereichs steht sein **Steckbrief**: ID, Auswahlfelder
    (ein leeres Pflichtfeld rot als „fehlt“), Plant, Raum, Prozess, Schritt und
    Dokumente. Er bleibt stehen, während man in der Tabelle weiterklickt; ein
-   Klick darauf zeigt den Bereich wieder rechts.
+   Klick darauf zeigt den Bereich wieder rechts. Was nicht mehr in die Zeile
+   passt, läuft aus; der Tooltip zeigt alles.
 
 Was „gehört zu“ heißt, ergibt sich aus dem Datenmodell, niemand muss es
 pflegen: es gilt der kürzeste Weg über die erlaubten Beziehungen. Equipments
@@ -191,24 +192,34 @@ einer Zelle mit „;“ trennen.
 ## Tabellenlayout (wie Layout-Varianten in SAP)
 
 Pro Typ gibt es ein **Standard**-Layout aus dem Modell: alle Eigenschaften,
-die direkten Beziehungen und der Ort- und Prozess-Kontext. Über **⋯ → Spalten
-wählen** Spalten ein- und ausblenden und ordnen, dazu **Sortieren** und
-**Gruppieren**. Beim Material stehen im Dialog nur die Spalten für Prozessschritt
+die direkten Beziehungen und der Ort- und Prozess-Kontext. Der Knopf
+**Ansicht** oben trägt den Namen der Variante („Standard“); darüber **Spalten
+wählen …** (ein- und ausblenden, ordnen). **Sortiert** wird per Klick auf den
+Spaltenkopf, **gruppiert** über den Knopf *Gruppieren*. Beim Material stehen im Dialog nur die Spalten für Prozessschritt
 und Prozess direkt; die übrigen (Dokument, Equipment, Medium, Parameter,
 Software) liegen zugeklappt unter **Weitere Spalten** – angehakte bleiben
 immer oben. **Als neue Variante speichern** legt die Einstellung beim
 Bestand ab (`layouts.json`), damit alle Nutzer sie sehen. Eine Variante kann
-**Vorgabe** für ihren Typ werden. Ein „*“ im Layout-Feld heißt: geändert, nicht
-gespeichert. **CSV** exportiert die Tabelle, wie sie zu sehen ist.
+**Vorgabe** für ihren Typ werden. Ein „*“ hinter dem Variantennamen heißt:
+geändert, nicht gespeichert. Der Knopf **⤓ CSV** exportiert die Tabelle, wie sie
+zu sehen ist.
 
 ## Bedienung wie am Desktop
 
-- **Aufbau:** oben die Werkzeugleiste, links der Baum (Abschnitte Produkte,
-  Organisation, Ort, Prozesse lassen sich zuklappen), in der Mitte die Adresszeile
-  (Bereich, Umschalter Tabelle | Ablauf bzw. Herkunft | Verwendung), darunter
-  die Reiter je Typ (ausgegraut: im Bereich nicht vorhanden) und die Tabelle,
-  rechts die Eigenschaften, unten die Statusleiste (Bereich, Zeilen, Auswahl,
-  aktive Filter, Datenstand).
+- **Aufbau:** oben die Werkzeugleiste (Zurück/Vor, ＋ Neu ▾, Tabelle einfügen,
+  Gruppieren, Ansicht, CSV, rechts Eigenschaften ein/aus; jeder Knopf sagt im
+  Tooltip, was er tut), links der Baum (Abschnitte Produkte, Organisation, Ort,
+  Prozesse lassen sich zuklappen), in der Mitte die Adresszeile (Bereich mit
+  Steckbrief, Umschalter Tabelle | Ablauf bzw. Herkunft | Verwendung), darunter
+  die Reiter je Typ mit Icon (ausgegraut: im Bereich nicht vorhanden; das
+  Mausrad schiebt sie seitwärts, wenn sie nicht passen) und rechts davon
+  **Filter**, dann die Tabelle, rechts die Eigenschaften, unten die Statusleiste
+  (Bereich, Zeilen, Auswahl, aktive Filter, Datenstand).
+- **Zurück/Vor:** jeder Bereichswechsel ist ein Schritt, wie im Browser (auch
+  Alt+← / Alt+→). Ein Klick auf eine Zeile, ein anderer Typ oder eine andere
+  Ansicht legt keinen Schritt an.
+- **Filter:** der Knopf öffnet die Auswahlwerte der Spalten (Facetten); die Zahl
+  am Knopf zählt die aktiven, auch wenn die Leiste zu ist.
 - **Breiten ziehen:** die Trennlinien zwischen Baum, Tabelle und Eigenschaften;
   Spaltenbreiten am rechten Rand eines Spaltenkopfs. Gezogene Spaltenbreiten
   speichert eine Layout-Variante mit.
@@ -216,9 +227,14 @@ gespeichert. **CSV** exportiert die Tabelle, wie sie zu sehen ist.
   Feld setzen …, Kopieren, Löschen — für die ganze Auswahl, wenn die Zeile
   dazugehört. Rechtsklick im Baum oder auf eine Karte im Ablauf: Eigenschaften,
   Als Bereich.
-- **Eigenschaften** rechts als Raster Feld | Wert; Abschnitte (Gehört zu,
-  Eigenschaften, Beziehungen, Über mehrere Schritte, Notiz) lassen sich
-  zuklappen. Wechselt der Bereich, zeigen die Eigenschaften den Bereich selbst.
+- **Eigenschaften** rechts: oben eine **Kopfkarte** in der Farbe des Typs mit
+  Name, Typ und ID, den Auswahlwerten als Marken (ein leeres Pflichtfeld rot als
+  „… fehlt“), Lücken und wohin das Objekt gehört (Plant, Prozess …), dazu *Als
+  Bereich* und ⋯. Darunter drei Reiter: **Eigenschaften** (Raster Feld | Wert),
+  **Beziehungen** (die Zahl nennt die direkten; darunter, was über mehrere
+  Schritte dazugehört) und **Notiz** (ein Punkt heißt: es gibt eine). Der
+  gewählte Reiter bleibt beim Weiterklicken. Wechselt der Bereich, zeigen die
+  Eigenschaften den Bereich selbst.
   Felder gibt es nur, wie das Modell sie vorsieht; was dort nicht hinpasst
   („qualifiziert bis 03/2027 laut Plan“), gehört in die **Notiz**. Ein früher
   frei angelegtes Feld bleibt sichtbar (ⓘ), lässt sich aber nur noch leeren.
@@ -228,6 +244,7 @@ gespeichert. **CSV** exportiert die Tabelle, wie sie zu sehen ist.
 | Taste | Wirkung |
 |---|---|
 | Strg K | Suche nach Name oder Nummer (Equipment-, Materialnummer …); Enter öffnet den ersten Treffer, bei einer genauen Nummer genau dieses Objekt |
+| Alt+← / Alt+→ | voriger / nächster Bereich |
 | ↑ ↓ (oder j k) | nächste Zeile |
 | Enter | Eigenschaften einblenden |
 | F2 | Umbenennen |

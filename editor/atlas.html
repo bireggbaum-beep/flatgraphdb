@@ -64,12 +64,24 @@ button{cursor:default}
 /* Mitte */
 .mitte{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
 .leiste{display:flex;align-items:center;gap:4px;padding:0 8px;border-bottom:1px solid var(--linie);overflow-x:auto;white-space:nowrap;min-height:30px}
-#typen{background:var(--panel);padding:0 4px;gap:0;align-items:stretch;min-height:30px}
-#pfad{min-height:28px;gap:6px;background:var(--bg)}
-#pfad .bereich{display:flex;align-items:center;gap:6px;flex:1;min-width:0;overflow:hidden}
+/* Typ-Reiter und Filterknopf in einer Zeile; nur die Reiter scrollen */
+.typenzeile{background:var(--panel);padding:0 6px 0 0;gap:0;align-items:stretch;min-height:30px;overflow:hidden}
+#typen{display:flex;align-items:stretch;flex:1;min-width:0;overflow-x:auto;padding:0 4px}
+#filterknopf{align-self:center;flex:none;margin-left:6px}
+#typen{scrollbar-width:none}
+#typen::-webkit-scrollbar{display:none}
+#typen.ueber,#steckbrief.ueber{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+#filterzahl:not(:empty){background:var(--akzent);color:#fff;border-radius:8px;padding:0 5px;font-size:10.5px;line-height:15px;margin-left:2px}
+/* Bereich und Steckbrief in einer Zeile */
+#pfad{min-height:30px;gap:0;background:var(--bg);padding:0 0 0 8px;overflow:hidden}
+#pfad .bereich{display:flex;align-items:center;gap:6px;flex:0 1 auto;max-width:45%;min-width:0;overflow:hidden;padding-right:10px}
+#pfad .bereich b{overflow:hidden;text-overflow:ellipsis}
 #pfad .bereich .stufe{color:var(--leise)}
-#pfad .seg{margin-left:6px}
-#steckbrief{min-height:24px;gap:14px;font-size:12px;background:var(--bg);cursor:pointer;overflow:hidden;text-overflow:ellipsis}
+#pfad .bereich a{color:var(--leise);padding:0 2px}
+#pfad .bereich a:hover{color:var(--text)}
+#pfad .seg{margin:0 8px 0 6px;flex:none}
+#pfad .umschalter{display:flex;margin-left:auto;flex:none}
+#steckbrief{display:flex;align-items:center;flex:1;min-width:0;align-self:stretch;gap:14px;padding:0 10px;font-size:12px;cursor:pointer;overflow:hidden;border-left:1px solid var(--linie)}
 #steckbrief:hover{background:var(--hover)}
 #steckbrief .sb{display:inline-flex;gap:5px}
 #steckbrief .l{color:var(--leise)}
@@ -80,6 +92,7 @@ button{cursor:default}
 #typen .chip.null{opacity:.45}
 .chip i{font-style:normal;color:var(--leise);font-size:11px}
 .chip .punkt{width:8px;height:8px;border-radius:2px}
+.tic{display:inline-flex;align-items:center}
 #facetten{gap:4px;font-size:12px}
 #facetten .chip{height:20px;border:1px solid var(--linie2);border-radius:3px;padding:0 6px;background:var(--fl)}
 #facetten .chip:hover{border-color:var(--leise);color:var(--text)}
@@ -118,7 +131,7 @@ th.nm,td.nm{position:sticky;left:50px;z-index:2}
 td.nm{background:var(--bg)}
 th.nm{z-index:4}
 .tq{display:inline-block;width:9px;height:9px;border-radius:2px;vertical-align:middle}
-.typbild{width:28px;height:28px;border-radius:4px;display:grid;place-items:center;font:700 10px var(--mono)}
+.typbild{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;font:700 10px var(--mono);flex:none}
 td.nm{color:var(--text)}
 td.mono{font-family:var(--mono);font-size:11.5px;color:var(--gedimmt)}
 td .lk{color:var(--gedimmt)}
@@ -136,12 +149,31 @@ input[type=checkbox]{accent-color:var(--akzent);width:13px;height:13px;margin:0;
 /* Inspektor als Eigenschaftsraster */
 .ins{background:var(--panel);overflow:auto;min-width:0}
 .ins .nix{padding:80px 24px;text-align:center;color:var(--leise)}
-.ins-kopf{padding:10px 10px 8px;display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--linie)}
-.ins-kopf .typbild{flex:none}
-.ins h2{margin:0;font-size:13.5px;font-weight:600;line-height:1.3;word-break:break-word}
-.ins .typ{font-size:11.5px;color:var(--leise)}
-.ins .aktionen{display:flex;gap:4px;padding:6px 10px;border-bottom:1px solid var(--linie)}
-.ins .abschn{border-bottom:1px solid var(--linie);background:var(--fl);margin:0;padding:4px 8px}
+/* Kopfkarte: Kerndaten ohne Klick, abgesetzt vom Rest */
+.ik{--tf:#888;background:linear-gradient(180deg,#34363b,#2e3034);background:linear-gradient(180deg,color-mix(in srgb,var(--tf) 13%,#2f3135),color-mix(in srgb,var(--tf) 4%,#2b2d31));border-top:2px solid var(--tf);border-bottom:1px solid var(--linie);padding:12px 12px 11px}
+.ik-oben{display:flex;gap:10px;align-items:flex-start}
+.ik-titel{flex:1;min-width:0;padding-top:1px}
+.ins h2{margin:0;font-size:14.5px;font-weight:600;line-height:1.3;word-break:break-word}
+.ins .typ{font-size:11.5px;color:var(--leise);margin-top:2px}
+.ins .typ .id{font:11.5px var(--mono);color:var(--gedimmt)}
+.ik-zeile{display:flex;align-items:flex-start;gap:8px;margin-top:10px}
+.ik-akt{display:flex;gap:2px;flex:none;margin-left:auto}
+.ik-marken{display:flex;flex-wrap:wrap;gap:4px;flex:1;min-width:0;padding-top:3px}
+.ik-marke{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--linie2);color:var(--gedimmt);font-size:11.5px}
+.ik-marke.fehlt{color:var(--rot);border-color:rgba(247,84,100,.55);background:rgba(247,84,100,.08)}
+.ik-luecke{display:flex;gap:6px;align-items:flex-start;margin-top:10px;color:var(--rot);font-size:12px;line-height:1.35}
+.ik-kette{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin-top:11px;padding-top:9px;border-top:1px solid rgba(255,255,255,.06);font-size:12px}
+.ik-kette .l{color:var(--leise);white-space:nowrap}
+.ik-kette .w{min-width:0}
+.vw:hover,.ik-kette .w span[data-oeffne]:hover{color:var(--akzent2);text-decoration:underline}
+/* Reiter: Tiefe ohne Länge; die Zahl zeigt, was dahinter liegt */
+.ins-reiter{display:flex;position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--linie);padding:0 6px}
+.ins-reiter button{display:inline-flex;align-items:center;gap:6px;background:none;border:0;border-bottom:2px solid transparent;padding:7px 9px 6px;color:var(--gedimmt)}
+.ins-reiter button:hover{color:var(--text)}
+.ins-reiter button.an{color:var(--text);border-bottom-color:var(--akzent)}
+.ins-reiter i{font-style:normal;color:var(--leise);font-size:11px}
+.ins-reiter .punkt2{width:6px;height:6px;border-radius:3px;background:var(--akzent2)}
+.ins-zwischen{padding:10px 8px 4px;font-size:11px;font-weight:600;color:var(--leise);text-transform:uppercase;letter-spacing:.04em}
 .karte{border-bottom:1px solid var(--linie)}
 .zeile{display:grid;grid-template-columns:42% 58%;align-items:center;min-height:22px;border-bottom:1px solid #313338}
 .zeile:last-child{border-bottom:0}
@@ -170,6 +202,7 @@ input[type=checkbox]{accent-color:var(--akzent);width:13px;height:13px;margin:0;
 .kette .glied .l{color:var(--gedimmt);padding:3px 8px;border-right:1px solid #313338;overflow:hidden;text-overflow:ellipsis}
 .kette .glied .w{padding:3px 8px}
 .kette .glied .w span:hover{color:var(--akzent2);text-decoration:underline}
+textarea.notiz.gross{min-height:240px;width:calc(100% - 20px);margin:10px}
 textarea.notiz{display:block;width:calc(100% - 16px);margin:6px 8px 10px;min-height:64px;background:var(--bg);border:1px solid var(--linie2);border-radius:2px;padding:5px 7px;resize:vertical;outline:0}
 /* Ablauf */
 .ablauf{position:relative;margin:12px}
@@ -229,6 +262,17 @@ textarea.notiz{display:block;width:calc(100% - 16px);margin:6px 8px 10px;min-hei
 .dialog .spl button:hover{color:var(--text)}
 .meldung{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--fl2);border:1px solid var(--linie2);border-left:3px solid var(--akzent);border-radius:3px;padding:7px 12px;z-index:60;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.45);max-width:80vw}
 .meldung.fehler{border-left-color:var(--rot)}
+/* Icons (Lucide, inline) */
+.ic{flex:none;display:block}
+.wz .ic{color:var(--gedimmt)}
+.wz:hover .ic{color:var(--text)}
+.wz.nurbild{width:26px;padding:0;justify-content:center}
+.wz:disabled{opacity:.35}
+.wz:disabled:hover{background:none}
+.wz.an{background:var(--akzentbg)}
+.wz .pf{font-size:9px;color:var(--leise)}
+.abschn .tit{display:inline-flex;align-items:center;gap:6px}
+.abschn .tit .ic{color:var(--leise)}
 .meldung button{background:none;border:0;color:var(--akzent2);font-weight:600}
 </style>
 </head>
@@ -236,22 +280,23 @@ textarea.notiz{display:block;width:calc(100% - 16px);margin:6px 8px 10px;min-hei
 <div class="app" id="app">
   <header class="kopf">
     <div class="marke">Fertigungsatlas</div>
-    <button class="wz" id="neu" title="Neues Objekt anlegen">＋ Neu ▾</button>
-    <button class="wz" id="import" title="Tabelle aus Excel oder Sheets einfügen (Strg V)">⇣ Einfügen</button>
+    <button class="wz nurbild" id="zurueck" data-ic="zurueck" title="Zurück zum vorigen Bereich (Alt+←)" disabled></button>
+    <button class="wz nurbild" id="vor" data-ic="vor" title="Vor zum nächsten Bereich (Alt+→)" disabled></button>
     <span class="trenner"></span>
-    <span class="etikett">Sortieren</span><select class="sel" id="sortieren"></select>
-    <span class="etikett">Gruppieren</span><select class="sel" id="gruppieren"></select>
-    <span class="etikett">Layout</span><select class="sel" id="variante"></select>
-    <button class="wz" id="layoutmenue" title="Spalten und Varianten">Spalten …</button>
+    <button class="wz" id="neu" data-ic="neu" title="Neues Objekt anlegen – oder eine Tabelle einfügen">Neu <span class="pf">▾</span></button>
+    <button class="wz nurbild" id="import" data-ic="einfuegen" title="Tabelle aus Excel, Sheets oder SAP einfügen (Strg V)"></button>
+    <span class="trenner"></span>
+    <button class="wz" id="gruppieren" data-ic="gruppieren" title="Zeilen nach einer Spalte gruppieren (z. B. nach Plant oder Klasse)"><span id="gruppe-name">Gruppieren</span> <span class="pf">▾</span></button>
+    <button class="wz" id="layoutmenue" data-ic="spalten" title="Ansicht: Layout-Variante wählen, Spalten ein- und ausblenden, Variante speichern"><span id="variante-name">Standard</span> <span class="pf">▾</span></button>
+    <button class="wz nurbild" id="csv-knopf" data-ic="csv" title="Tabelle als CSV herunterladen, so wie sie zu sehen ist (öffnet in Excel)"></button>
     <span style="flex:1"></span>
-    <button class="wz" id="ins-schalter" title="Eigenschaften ein- oder ausblenden">▤ Eigenschaften</button>
+    <button class="wz nurbild" id="ins-schalter" data-ic="panel" title="Eigenschaften rechts ein- oder ausblenden"></button>
   </header>
   <aside class="seite" id="seite"></aside>
   <div class="splitter" id="sp1" title="Breite ziehen"></div>
   <main class="mitte">
     <div class="leiste" id="pfad"></div>
-    <div class="leiste" id="steckbrief" hidden title="Klick: den Bereich in den Eigenschaften zeigen"></div>
-    <div class="leiste" id="typen"></div>
+    <div class="leiste typenzeile"><div id="typen"></div><button class="wz" id="filterknopf" data-ic="filter" title="Filter nach Feldwerten ein- oder ausblenden; die Zahl nennt die aktiven Filter" hidden>Filter<span id="filterzahl"></span></button></div>
     <div class="leiste" id="facetten" hidden></div>
     <div class="massen" id="massen" hidden></div>
     <div class="tafel" id="tafel"></div>
@@ -281,6 +326,43 @@ const BAEUME = [{titel: "Produkte", oben: "Material", unten: "Material", art: "p
                 {titel: "Organisation", oben: "Plant", unten: "Equipment"},
                 {titel: "Ort", oben: "Raum", unten: "Equipment"},
                 {titel: "Prozesse", oben: "Prozess", unten: "Prozessschritt"}];
+// Icons: Lucide v0.460.0 (https://lucide.dev), ISC-Lizenz — Copyright (c) Lucide Contributors 2022,
+// Teile Cole Bemis 2013-2022 (Feather, MIT). Nur die Pfade, inline: keine Abhängigkeit zur Laufzeit.
+const ICON = {
+  "Plant": "<path d=\"M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/> <path d=\"M17 18h1\"/> <path d=\"M12 18h1\"/> <path d=\"M7 18h1\"/>",
+  "Raum": "<path d=\"M13 4h3a2 2 0 0 1 2 2v14\"/> <path d=\"M2 20h3\"/> <path d=\"M13 20h9\"/> <path d=\"M10 12v.01\"/> <path d=\"M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z\"/>",
+  "Equipment": "<path d=\"M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z\"/> <path d=\"M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z\"/> <path d=\"M12 2v2\"/> <path d=\"M12 22v-2\"/> <path d=\"m17 20.66-1-1.73\"/> <path d=\"M11 10.27 7 3.34\"/> <path d=\"m20.66 17-1.73-1\"/> <path d=\"m3.34 7 1.73 1\"/> <path d=\"M14 12h8\"/> <path d=\"M2 12h2\"/> <path d=\"m20.66 7-1.73 1\"/> <path d=\"m3.34 17 1.73-1\"/> <path d=\"m17 3.34-1 1.73\"/> <path d=\"m11 13.73-4 6.93\"/>",
+  "Software": "<path d=\"M12 17v4\"/> <path d=\"m15.2 4.9-.9-.4\"/> <path d=\"m15.2 7.1-.9.4\"/> <path d=\"m16.9 3.2-.4-.9\"/> <path d=\"m16.9 8.8-.4.9\"/> <path d=\"m19.5 2.3-.4.9\"/> <path d=\"m19.5 9.7-.4-.9\"/> <path d=\"m21.7 4.5-.9.4\"/> <path d=\"m21.7 7.5-.9-.4\"/> <path d=\"M22 13v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7\"/> <path d=\"M8 21h8\"/> <circle cx=\"18\" cy=\"6\" r=\"3\"/>",
+  "Medium": "<path d=\"M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z\"/> <path d=\"M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97\"/>",
+  "Prozess": "<rect width=\"8\" height=\"8\" x=\"3\" y=\"3\" rx=\"2\"/> <path d=\"M7 11v4a2 2 0 0 0 2 2h4\"/> <rect width=\"8\" height=\"8\" x=\"13\" y=\"13\" rx=\"2\"/>",
+  "Prozessschritt": "<line x1=\"6\" x2=\"6\" y1=\"4\" y2=\"20\"/> <polygon points=\"10,4 20,12 10,20\"/>",
+  "Material": "<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\"/> <path d=\"M12 22V12\"/> <path d=\"m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7\"/> <path d=\"m7.5 4.27 9 5.15\"/>",
+  "Dokument": "<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/> <path d=\"M10 9H8\"/> <path d=\"M16 13H8\"/> <path d=\"M16 17H8\"/>",
+  "Parameter": "<path d=\"m12 14 4-4\"/> <path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/>",
+  "neu": "<path d=\"M5 12h14\"/> <path d=\"M12 5v14\"/>",
+  "einfuegen": "<path d=\"M15 2H9a1 1 0 0 0-1 1v2c0 .6.4 1 1 1h6c.6 0 1-.4 1-1V3c0-.6-.4-1-1-1Z\"/> <path d=\"M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2M16 4h2a2 2 0 0 1 2 2v2M11 14h10\"/> <path d=\"m17 10 4 4-4 4\"/>",
+  "gruppieren": "<path d=\"M21 12h-8\"/> <path d=\"M21 6H8\"/> <path d=\"M21 18h-8\"/> <path d=\"M3 6v4c0 1.1.9 2 2 2h3\"/> <path d=\"M3 10v6c0 1.1.9 2 2 2h3\"/>",
+  "spalten": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/> <path d=\"M9 3v18\"/> <path d=\"M15 3v18\"/>",
+  "csv": "<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/> <polyline points=\"7 10 12 15 17 10\"/> <line x1=\"12\" x2=\"12\" y1=\"15\" y2=\"3\"/>",
+  "panel": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/> <path d=\"M15 3v18\"/>",
+  "zurueck": "<path d=\"m12 19-7-7 7-7\"/> <path d=\"M19 12H5\"/>",
+  "vor": "<path d=\"M5 12h14\"/> <path d=\"m12 5 7 7-7 7\"/>",
+  "filter": "<polygon points=\"22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3\"/>",
+  "bereich": "<circle cx=\"12\" cy=\"12\" r=\"3\"/> <path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/> <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/> <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/>",
+  "mehr": "<circle cx=\"12\" cy=\"12\" r=\"1\"/> <circle cx=\"19\" cy=\"12\" r=\"1\"/> <circle cx=\"5\" cy=\"12\" r=\"1\"/>",
+  "warnung": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/> <path d=\"M12 9v4\"/> <path d=\"M12 17h.01\"/>",
+  "kopieren": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>",
+  "loeschen": "<path d=\"M3 6h18\"/> <path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/> <path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/> <line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"/> <line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"/>",
+  "notiz": "<path d=\"M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z\"/> <path d=\"M15 3v4a2 2 0 0 0 2 2h4\"/>",
+  "tabelle": "<path d=\"M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18\"/>",
+  "ablauf": "<circle cx=\"12\" cy=\"18\" r=\"3\"/> <circle cx=\"6\" cy=\"6\" r=\"3\"/> <circle cx=\"18\" cy=\"6\" r=\"3\"/> <path d=\"M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9\"/> <path d=\"M12 12v3\"/>",
+  "x": "<path d=\"M18 6 6 18\"/> <path d=\"m6 6 12 12\"/>",
+  "info": "<circle cx=\"12\" cy=\"12\" r=\"10\"/> <path d=\"M12 16v-4\"/> <path d=\"M12 8h.01\"/>",
+  "verweis": "<path d=\"M9 17H7A5 5 0 0 1 7 7h2\"/> <path d=\"M15 7h2a5 5 0 1 1 0 10h-2\"/> <line x1=\"8\" x2=\"16\" y1=\"12\" y2=\"12\"/>",
+};
+// Ein Icon als SVG; Typen ohne eigenes Icon (anderes Modell) behalten ihr Kürzel
+const ic = (n, gr = 16) => ICON[n] ? `<svg class="ic" width="${gr}" height="${gr}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>` : "";
+document.querySelectorAll("[data-ic]").forEach(e => e.insertAdjacentHTML("afterbegin", ic(e.dataset.ic)));
 const FARBEN = ["#d08770", "#5e9fd8", "#6aab73", "#b48ead", "#d4a95a", "#56a8a5", "#c87591", "#8fa1b3", "#a7b85a", "#c98a5a"];
 
 const $ = s => document.querySelector(s);
@@ -304,7 +386,8 @@ const kuerzel = t => {
   }
   return A.kuerzel[t] || t.slice(0, 2).toUpperCase();
 };
-const typbild = t => `<div class="typbild" style="background:${farbe(t)}22;color:${farbe(t)}">${esc(kuerzel(t))}</div>`;
+const typIcon = (t, gr = 14) => ICON[t] ? ic(t, gr) : `<b style="font:700 9px var(--mono)">${esc(kuerzel(t))}</b>`;
+const typbild = (t, gr = 28) => `<div class="typbild" style="background:${farbe(t)}24;color:${farbe(t)};width:${gr}px;height:${gr}px" title="${esc(t)}">${typIcon(t, Math.round(gr * .55))}</div>`;
 const felderVon = t => A.M?.typen[t]?.felder || [];
 const namefeld = t => A.M?.typen[t]?.namefeld;
 const feldTitel = (t, f) => (felderVon(t).find(x => x.name === f)?.titel) || f;
@@ -343,16 +426,21 @@ async function start() {
   const r = await (await fetch("/api/zustand")).json();
   setzeZustand(r.zustand); A.layouts = r.layouts || {}; A.importe = r.importe || {};
   A.variante = ls.lies("variante", {});
+  ausHash();
+  A.verlaufMax = history.state?.i ?? 0;
+  if (ls.lies("ohneIns", false)) $("#app").classList.add("ohne-ins");
+  for (const [v, k] of [["--sw", "breiteSeite"], ["--iw", "breiteIns"]]) { const w = ls.lies(k, 0); if (w) $("#app").style.setProperty(v, w + "px"); }
+  A.abschnZu = new Set(ls.lies("abschnZu", []));
+  A.insReiter = ls.lies("insReiter", "eigenschaften"); A.filterAuf = ls.lies("filterAuf", false);
+  await neuLaden();
+}
+function ausHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   A.anker = h.get("anker") && A.N[h.get("anker")] ? h.get("anker") : null;
   A.typ = h.get("typ") && typen().includes(h.get("typ")) ? h.get("typ") : (typen().includes("Equipment") ? "Equipment" : typen()[0]);
   A.aktiv = h.get("objekt") && A.N[h.get("objekt")] ? h.get("objekt") : null;
   A.fluss = ["herkunft", "verwendung"].includes(h.get("fluss")) ? h.get("fluss") : null;
   A.ansicht = h.get("ansicht") === "ablauf" ? "ablauf" : "tabelle";
-  if (ls.lies("ohneIns", false)) $("#app").classList.add("ohne-ins");
-  for (const [v, k] of [["--sw", "breiteSeite"], ["--iw", "breiteIns"]]) { const w = ls.lies(k, 0); if (w) $("#app").style.setProperty(v, w + "px"); }
-  A.abschnZu = new Set(ls.lies("abschnZu", [])); A.insZu = new Set(ls.lies("insZu", []));
-  await neuLaden();
 }
 async function neuLaden() {
   if (A.anker && !A.N[A.anker]) A.anker = null;
@@ -377,7 +465,11 @@ function merkeHash() {
   h.set("typ", A.typ);
   if (ablaufMoeglich() && A.ansicht === "ablauf") h.set("ansicht", "ablauf");
   if (A.aktiv) h.set("objekt", A.aktiv);
-  history.replaceState(null, "", "#" + h.toString());
+  const neu = "#" + h.toString(), i = history.state?.i ?? 0;
+  // Nur ein Bereichswechsel legt einen Schritt an; Typ, Auswahl, Ansicht ersetzen den aktuellen
+  if (A.neuerSchritt && neu !== location.hash) { history.pushState({i: i + 1}, "", neu); A.verlaufMax = i + 1; }
+  else history.replaceState({i}, "", neu);
+  A.neuerSchritt = false; verlaufKnoepfe();
 }
 const ablaufMoeglich = () => !!(A.anker && typVon(A.anker) === "Prozess" && A.typ === "Prozessschritt");
 function zeichne() { seite(); kopf(); typLeiste(); facettenLeiste(); massenLeiste(); tafel(); inspektor(); }
@@ -439,18 +531,18 @@ function seite() {
       .sort((a, b) => (idVon(b).toLowerCase() === s) - (idVon(a).toLowerCase() === s) || vergleich(a.name, b.name)).slice(0, 40);
     A.trefferJetzt = treffer;
     h += `<div class="abschn"><span>Im Bestand</span><span>${treffer.length}</span></div>`;
-    h += treffer.map(k => `<div class="eintrag" data-oeffne="${esc(k.ref)}" title="${esc(k.typ)} ${esc(idVon(k))}"><span class="nm">${esc(k.name)}${idVon(k) ? ` <span style="color:var(--leise);font:11px var(--mono)">${esc(idVon(k))}</span>` : ""}</span><span class="zahl">${esc(kuerzel(k.typ))}</span></div>`).join("")
+    h += treffer.map(k => `<div class="eintrag" data-oeffne="${esc(k.ref)}" title="${esc(k.typ)} ${esc(idVon(k))}"><span class="nm">${esc(k.name)}${idVon(k) ? ` <span style="color:var(--leise);font:11px var(--mono)">${esc(idVon(k))}</span>` : ""}</span><span class="zahl tic" style="color:${farbe(k.typ)}">${typIcon(k.typ, 13)}</span></div>`).join("")
       || `<div class="eintrag"><span class="nm" style="color:var(--leise)">nichts gefunden</span></div>`;
   }
   h += eintrag("", "Alle Objekte", A.z.knoten.length);
   if (A.anker && !BAEUME.some(b => [b.oben, b.unten].includes(typVon(A.anker))))
-    h += `<div class="eintrag an" data-anker="${esc(A.anker)}"><span class="nm">${esc(nameVon(A.anker))}</span><span class="zahl">${esc(kuerzel(typVon(A.anker)))}</span></div>`;
+    h += `<div class="eintrag an" data-anker="${esc(A.anker)}"><span class="nm">${esc(nameVon(A.anker))}</span><span class="zahl tic" style="color:${farbe(typVon(A.anker))}">${typIcon(typVon(A.anker), 13)}</span></div>`;
   BAEUME.forEach((b, bi) => {
     if (!A.baeume[bi]) return;
     const {kinder, ohne, zukauf = {}} = A.baeume[bi];
     const oben = (b.art ? Object.keys(kinder) : A.z.knoten.filter(k => k.typ === b.oben).map(k => k.ref)).sort((x, y) => vergleich(nameVon(x), nameVon(y)));
     const zu = A.abschnZu.has(b.titel);
-    h += `<div class="abschn" data-abschn="${esc(b.titel)}"><span class="pfeil">${zu ? "▸" : "▾"}</span><span>${esc(b.titel)}</span><span class="zahl">${oben.length}</span></div>`;
+    h += `<div class="abschn" data-abschn="${esc(b.titel)}"><span class="pfeil">${zu ? "▸" : "▾"}</span><span class="tit">${typIcon(b.oben, 13)}${esc(b.titel)}</span><span class="zahl">${oben.length}</span></div>`;
     if (zu) return;
     for (const o of oben) {
       // Schritte kommen vom Server schon in Ablaufreihenfolge (prozesslogik.py)
@@ -499,6 +591,7 @@ function seite() {
   el.querySelectorAll("[data-neu]").forEach(e => e.onclick = () => neuDialog(e.dataset.neu));
 }
 function setzeAnker(ref) {
+  A.neuerSchritt = ref !== A.anker;
   A.anker = ref; A.auswahl.clear(); A.facetten = {}; A.fluss = null;
   if (ref) A.aktiv = ref;              // die Eigenschaften zeigen den Bereich, nicht das zuletzt angeklickte Objekt
   // Beim Wechsel auf einen Anker zeigt die Tabelle einen sinnvollen Typ: den
@@ -520,24 +613,30 @@ async function oeffne(ref) {
 }
 
 // --- Kopf ----------------------------------------------------------------
+// Sortiert wird über den Spaltenkopf; die Knöpfe zeigen, was gerade gilt (Gruppe, Variante, * = geändert)
 function kopf() {
-  const alle = [{key: "name", titel: "Name"}, ...sichtbareSpalten()], L = lay();
-  $("#sortieren").innerHTML = alle.map(s => `<option value="${esc(s.key)}"${s.key === L.sort ? " selected" : ""}>${esc(s.titel)}</option>`).join("");
-  $("#gruppieren").innerHTML = `<option value="">Keine</option>` + sichtbareSpalten().map(s => `<option value="${esc(s.key)}"${s.key === L.gruppe ? " selected" : ""}>${esc(s.titel)}</option>`).join("");
-  const varianten = Object.keys(A.layouts[A.typ]?.varianten || {}).sort(vergleich), vorgabe = A.layouts[A.typ]?.vorgabe;
-  $("#variante").innerHTML = `<option value="">Standard${!L.name && geaendert() ? " *" : ""}</option>` +
-    varianten.map(v => `<option value="${esc(v)}"${v === L.name ? " selected" : ""}>${esc(v)}${v === vorgabe ? " (Vorgabe)" : ""}${v === L.name && geaendert() ? " *" : ""}</option>`).join("");
+  const L = lay(), g = sichtbareSpalten().find(s => s.key === L.gruppe);
+  $("#gruppe-name").textContent = g ? "Gruppiert: " + g.titel : "Gruppieren";
+  $("#gruppieren").classList.toggle("an", !!g);
+  $("#variante-name").textContent = (L.name || "Standard") + (geaendert() ? " *" : "");
 }
-$("#sortieren").onchange = e => { lay().sort = e.target.value; lay().absteigend = false; kopf(); tafel(); };
-$("#gruppieren").onchange = e => { lay().gruppe = e.target.value; A.zu = {}; kopf(); tafel(); };
-$("#variante").onchange = e => {
-  const v = e.target.value; A.variante[A.typ] = v; ls.schreib("variante", A.variante);
+function gruppiere(key) { lay().gruppe = key; A.zu = {}; kopf(); tafel(); }
+function waehleVariante(v) {
+  A.variante[A.typ] = v; ls.schreib("variante", A.variante);
   delete A.lay[A.typ]; if (!v) { A.lay[A.typ] = standardLayout(); A.lay[A.typ].name = ""; }
   zeichne();
+}
+$("#gruppieren").onclick = e => {
+  const L = lay();
+  menue(e.currentTarget, [[(L.gruppe ? "" : "✓ ") + "Keine Gruppierung", () => gruppiere("")], null,
+    ...sichtbareSpalten().map(s => [(s.key === L.gruppe ? "✓ " : "") + s.titel, () => gruppiere(s.key)])], "Gruppieren nach");
 };
 $("#layoutmenue").onclick = e => {
-  const L = lay(), v = L.name;
+  const L = lay(), v = L.name, varianten = Object.keys(A.layouts[A.typ]?.varianten || {}).sort(vergleich), vorgabe = A.layouts[A.typ]?.vorgabe;
   menue(e.currentTarget, [
+    [(v ? "" : "✓ ") + "Standard", () => waehleVariante("")],
+    ...varianten.map(n => [(n === v ? "✓ " : "") + n + (n === vorgabe ? " (Vorgabe)" : ""), () => waehleVariante(n)]),
+    null,
     ["Spalten wählen …", spaltenDialog],
     null,
     ["Als neue Variante speichern …", () => varianteSpeichern(null)],
@@ -550,8 +649,19 @@ $("#layoutmenue").onclick = e => {
     ["Auf Standard zurücksetzen", () => { A.lay[A.typ] = {...standardLayout(), name: L.name}; zeichne(); }],
     null,
     ["Tabelle als CSV", csv],
-  ]);
+  ], "Ansicht für " + A.typ);
 };
+$("#csv-knopf").onclick = csv;
+// Zurück/Vor: ein Bereichswechsel ist ein Eintrag im Browserverlauf, deshalb gehen auch
+// Alt+← und die Zurück-Taste des Browsers; die Knöpfe zählen mit, wie weit es geht.
+$("#zurueck").onclick = () => history.back();
+$("#vor").onclick = () => history.forward();
+function verlaufKnoepfe() {
+  const i = history.state?.i ?? 0;
+  $("#zurueck").disabled = !(i > 0);
+  $("#vor").disabled = !(i < (A.verlaufMax ?? 0));
+}
+addEventListener("popstate", () => { ausHash(); A.auswahl.clear(); A.facetten = {}; A.zuordnen = null; A.bearb = null; neuLaden(); });
 async function varianteSpeichern(name, vorgabe) {
   if (!name) { name = prompt("Name der Variante (gilt für " + A.typ + ", für alle Nutzer dieses Bestands):"); if (!name) return; }
   const L = lay();
@@ -611,25 +721,36 @@ function steckbrief() {
     return `<span class="sb" title="${esc(t.titel + ": " + (t.fehlt ? "fehlt" : w.join(", ")))}"><span class="l">${esc(t.titel)}</span>` +
       (t.fehlt ? `<span class="fehlt">fehlt</span>` : `<span class="w">${esc(kurz(w))}</span>`) + `</span>`; }).join("");
   el.onclick = () => A.anker && oeffne(A.anker);
+  ueberlauf(el);
+}
+// Was rechts nicht mehr passt, läuft aus: man sieht, dass da noch etwas kommt.
+// Die Typenzeile ist schiebbar, also verschwindet das Auslaufen am Ende.
+function ueberlauf(el) {
+  if (!el) return;
+  el.classList.toggle("ueber", el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
 }
 function typLeiste() {
   const z = A.tab?.zahlen || {};
   // Adresszeile: Bereich und die Umschalter stehen fest, die Reiter darunter dürfen scrollen
-  let h = `<span class="bereich"><span class="stufe">Bereich</span><span class="stufe">›</span>${A.anker ? `<b>${esc(nameVon(A.anker))}</b> <span class="stufe">(${esc(typVon(A.anker))})</span><a id="ankerweg" title="Bereich aufheben">✕</a>` : "<b>Alle Objekte</b>"}</span>`;
-  if (A.fluss) h += `<span class="seg" style="margin-right:8px">${[["herkunft", "Herkunft", "Woraus es entsteht: Materialien, Schritte, Equipments … stromaufwärts"],
+  // Bereich links, sein Steckbrief gleich daneben (eine Zeile statt zwei), Umschalter rechts
+  let h = `<span class="bereich" title="Bereich: worauf sich Reiter, Zahlen und Tabelle beziehen">${A.anker ? `<span class="tic" style="color:${farbe(typVon(A.anker))}">${typIcon(typVon(A.anker), 15)}</span><b>${esc(nameVon(A.anker))}</b> <span class="stufe">(${esc(typVon(A.anker))})</span><a id="ankerweg" title="Bereich aufheben: wieder alle Objekte zeigen">✕</a>` : "<b>Alle Objekte</b>"}</span>` +
+    `<span id="steckbrief" hidden title="Eckdaten des Bereichs – Klick: den Bereich rechts in den Eigenschaften zeigen"></span>`;
+  let u = "";
+  if (A.fluss) u += `<span class="seg">${[["herkunft", "Herkunft", "Woraus es entsteht: Materialien, Schritte, Equipments … stromaufwärts"],
       ["verwendung", "Verwendung", "Wohin es geht: Zwischenprodukte, Komponenten, Endprodukte stromabwärts"]].map(([w, l, tt]) =>
       `<button class="k${A.fluss === w ? " an" : ""}" data-fluss="${w}" title="${tt}">${l}</button>`).join("")}</span>`;
-  if (ablaufMoeglich()) h += `<span class="seg" style="margin-right:8px">${[["tabelle", "Tabelle"], ["ablauf", "Ablauf"]].map(([w, l]) =>
+  if (ablaufMoeglich()) u += `<span class="seg">${[["tabelle", "Tabelle"], ["ablauf", "Ablauf"]].map(([w, l]) =>
       `<button class="k${A.ansicht === w ? " an" : ""}" data-ansicht="${w}">${l}</button>`).join("")}</span>`;
-  $("#pfad").innerHTML = h;
+  $("#pfad").innerHTML = h + (u ? `<span class="umschalter">${u}</span>` : "");
   steckbrief();
   $("#typen").innerHTML = typen().map(t =>
-    `<span class="chip${t === A.typ ? " an" : ""}${z[t] ? "" : " null"}" data-typ="${esc(t)}"><span class="punkt" style="background:${farbe(t)}"></span>${esc(t)} <i>${z[t] || 0}</i></span>`).join("");
+    `<span class="chip${t === A.typ ? " an" : ""}${z[t] ? "" : " null"}" data-typ="${esc(t)}" title="${esc(t)}: ${z[t] || 0} im Bereich – Klick zeigt sie als Zeilen"><span class="tic" style="color:${farbe(t)}">${typIcon(t, 13)}</span>${esc(t)} <i>${z[t] || 0}</i></span>`).join("");
   const el = $("#app");
   el.querySelectorAll("#pfad [data-ansicht]").forEach(b => b.onclick = () => { A.ansicht = b.dataset.ansicht; merkeHash(); typLeiste(); tafel(); });
   el.querySelectorAll("#pfad [data-fluss]").forEach(b => b.onclick = () => { A.fluss = b.dataset.fluss; A.auswahl.clear(); neuLaden(); });
   el.querySelectorAll("#typen [data-typ]").forEach(c => c.onclick = () => { A.typ = c.dataset.typ; A.auswahl.clear(); A.facetten = {}; neuLaden(); });
   const weg = $("#ankerweg"); if (weg) weg.onclick = () => setzeAnker(null);
+  ueberlauf($("#typen"));
 }
 function auswahlFelder() { return felderVon(A.typ).filter(f => f.optionen); }
 // Facetten aus abgeleiteten Spalten (der Server markiert sie mit `facette`): Schlüssel ist der
@@ -656,7 +777,8 @@ function passt(ref, ohne, sp) {
 }
 function facettenLeiste() {
   const el = $("#facetten"), felder = auswahlFelder(), abgl = facettenSpalten(), zeilen = A.tab?.zeilen || [], sp = sichtbareSpalten();
-  if (!(felder.length || abgl.length) || !zeilen.length) { el.hidden = true; return; }
+  const knopf = $("#filterknopf");
+  if (!(felder.length || abgl.length) || !zeilen.length) { el.hidden = knopf.hidden = true; return; }
   let h = "";
   for (const f of felder) {
     const zahl = {};
@@ -676,12 +798,24 @@ function facettenLeiste() {
     h += `<span class="etikett" style="margin-left:6px">${esc(c.titel)}</span>` + werte.map(w =>
       `<span class="chip${an.has(w) ? " an" : ""}" data-f="${esc(c.key)}" data-w="${esc(w)}">${w === "" ? "leer" : esc(c.text ? w : nameVon(w))} <i>${zahl[w]}</i></span>`).join("");
   }
-  el.hidden = false; el.innerHTML = h;
+  // Die Filterleiste ist Werkzeug, kein Dauerinhalt: sie liegt hinter dem Knopf, der die aktiven Filter zählt
+  const aktiv = Object.values(A.facetten).filter(w => w.size).length;
+  knopf.hidden = !h; knopf.classList.toggle("an", !!A.filterAuf); $("#filterzahl").textContent = aktiv || "";
+  el.hidden = !A.filterAuf || !h; el.innerHTML = h;
   el.querySelectorAll("[data-f]").forEach(c => c.onclick = () => {
     const s = (A.facetten[c.dataset.f] ||= new Set()); s.has(c.dataset.w) ? s.delete(c.dataset.w) : s.add(c.dataset.w);
     facettenLeiste(); tafel(); massenLeiste(); fuss();
   });
 }
+$("#filterknopf").onclick = () => { A.filterAuf = !A.filterAuf; ls.schreib("filterAuf", A.filterAuf); facettenLeiste(); tafel(); };
+// Mausrad schiebt die Typenzeile seitwärts – ohne sichtbaren Rollbalken gäbe es sonst keinen Weg ohne Touchpad
+$("#typen").addEventListener("wheel", e => {
+  const el = e.currentTarget;
+  if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  el.scrollLeft += e.deltaY; e.preventDefault();
+}, {passive: false});
+$("#typen").addEventListener("scroll", e => ueberlauf(e.currentTarget));
+addEventListener("resize", () => { ueberlauf($("#typen")); ueberlauf($("#steckbrief")); });
 
 // --- Tabelle -------------------------------------------------------------
 function sichtbareZeilen() {
@@ -1243,45 +1377,64 @@ function inspektor() {
   if (!k) { el.innerHTML = `<div class="nix">Wähle ein Objekt aus, um Details, Zusammenhang und Beziehungen zu sehen.</div>`; return; }
   const t = k.typ, nf = namefeld(t), fl = felderVon(t).filter(f => f.name !== nf);
   const frei = Object.keys(k.felder).filter(x => !fl.some(f => f.name === x));
-  const kopf = (n) => `<div class="abschn" data-insabschn="${esc(n)}"><span class="pfeil">${A.insZu.has(n) ? "▸" : "▾"}</span><span>${esc(n)}</span></div>`;
-  let h = `<div class="ins-kopf">${typbild(t)}<div style="min-width:0"><h2 id="i-name" title="Umbenennen: F2 oder Doppelklick">${esc(k.name)}</h2><div class="typ">${esc(t)}</div></div></div>`;
-  h += `<div class="aktionen"><button class="k" id="i-bereich">Als Bereich →</button><button class="k" id="i-mehr" title="Weitere Aktionen">⋯</button></div>`;
-  // Kontext: die Kette (Raum, Plant, Prozess, Schritt), soweit abgeleitet
   const sp = A.umfeld?.spalten || [], we = A.umfeld?.werte || {};
-  if (k.luecken?.length) h += `<div class="karte" style="border-color:var(--rot);padding:8px 12px;color:var(--rot);font-size:12px">${k.luecken.map(esc).join("<br>")}</div>`;
+  const idf = A.M?.typen[t]?.idfeld, id = idf ? k.felder[idf] : "";
+  // Kopfkarte: was man ohne Klick sehen soll — wer es ist, seine Auswahlwerte (ein leeres
+  // Pflichtfeld rot), Lücken und wohin es gehört. Die Reiter darunter tragen die Tiefe.
+  const marken = fl.filter(f => f.optionen && f.name !== idf).map(f => {
+    const v = k.felder[f.name], titel = f.titel || f.name;
+    if (v === undefined || v === "") return k.fehlt.includes(f.name) ? `<span class="ik-marke fehlt" title="Pflichtfeld „${esc(titel)}“ ist leer">${esc(titel)} fehlt</span>` : "";
+    return `<span class="ik-marke" title="${esc(titel)}">${esc(v)}</span>`;
+  }).join("");
   const kette = sp.filter(s => (s.pfad.length > 1 || !s.pfad.length) && s.standard && we[s.key]?.length);
-  if (kette.length) h += kopf("Gehört zu") + `<div class="kette">` + kette.map(s =>
-    `<div class="glied"><span class="l" title="${esc(s.weg)}">${esc(s.titel)}</span><span class="w">${s.text ? esc(we[s.key].join(", ")) : we[s.key].map(x => `<span data-oeffne="${esc(x)}">${esc(nameVon(x))}</span>`).join(", ")}</span></div>`).join("") + `</div>`;
-  // Eigenschaften
-  h += kopf("Eigenschaften") + `<div class="karte">` +
-    // alte frei angelegte Felder: sichtbar, damit nichts verloren geht, aber nur noch zum Leeren
-    [...fl, ...frei.map(x => ({name: x, titel: x, hinweis: "Nicht im Modell: bitte in die Notiz übernehmen und hier leeren."}))].map(f => {
-      const v = k.felder[f.name] ?? "", wird = A.bearb === f.name;
-      const w = wird ? eingabe(f, v, "i-feld") : `<span class="w${v === "" ? (k.fehlt.includes(f.name) ? " fehlt" : " leer") : ""}" data-feld="${esc(f.name)}" title="${esc(v)}">${v === "" ? (k.fehlt.includes(f.name) ? "fehlt" : "–") : esc(v)}</span>`;
-      return `<div class="zeile"><span class="l" title="${esc(f.hinweis || "")}">${esc(f.titel || f.name)}${f.pflicht ? ' <span class="stern">*</span>' : ""}${f.hinweis ? ' <span style="color:var(--leise)">ⓘ</span>' : ""}</span>${w}</div>`;
-    }).join("") + `</div>`;
-  // Beziehungen: jede direkte Beziehung des Modells, auch leere — dort wird zugeordnet
-  h += kopf("Beziehungen") + `<div>`;
-  for (const s of sp.filter(s => s.pfad.length === 1)) {
-    const st = s.pfad[0], ziele = (we[s.key] || []).slice().sort((a, b) => vergleich(nameVon(a), nameVon(b)));
-    const titel = st.typ === t ? (st.richtung === "aus" ? "Nachfolger" : "Vorgänger") : st.typ;
-    h += `<div class="bez"><div class="titel"><span>${esc(titel)}</span><em>${st.richtung === "aus" ? "→ " : "← "}${esc(st.art)}</em></div><div class="marken">` +
-      ziele.map(z => `<span class="marke2"><span data-oeffne="${esc(z)}">${esc(nameVon(z))}</span><button data-loesen="${esc(s.key)}|${esc(z)}" title="Beziehung entfernen">×</button></span>`).join("") +
-      `<button class="plus" data-zuordnen="${esc(s.key)}">＋ ${esc(st.typ)}</button></div>` +
-      (A.zuordnen === s.key ? `<div class="zuordnen"><input id="i-zu" list="i-zu-l" placeholder="${esc(st.typ)} suchen oder neu …" autocomplete="off"><datalist id="i-zu-l">${
-        A.z.knoten.filter(x => x.typ === st.typ && x.ref !== r && !ziele.includes(x.ref)).sort((a, b) => vergleich(a.name, b.name)).map(x => `<option value="${esc(x.name)}">`).join("")}</datalist>` +
-        `<button class="k" id="i-zu-ok">OK</button></div>` + kantenFelderHtml(st.art).replace('id="n-kf"', 'id="i-kf"') : "") + `</div>`;
+  let h = `<div class="ik" style="--tf:${farbe(t)}"><div class="ik-oben">${typbild(t, 34)}<div class="ik-titel">` +
+    `<h2 id="i-name" title="Umbenennen: F2 oder Doppelklick">${esc(k.name)}</h2>` +
+    `<div class="typ">${esc(t)}${id ? ` · <span class="id">${esc(id)}</span>` : ""}</div></div></div>` +
+    `<div class="ik-zeile"><div class="ik-marken">${marken}</div><div class="ik-akt"><button class="wz" id="i-bereich" title="Als Bereich: Tabelle und Zahlen zeigen alles, was zu diesem Objekt gehört">${ic("bereich", 15)}Als Bereich</button>` +
+    `<button class="wz nurbild" id="i-mehr" title="Weitere Aktionen: umbenennen, kopieren, löschen">${ic("mehr")}</button></div></div>` +
+    (k.luecken?.length ? `<div class="ik-luecke">${ic("warnung", 14)}<span>${k.luecken.map(esc).join("<br>")}</span></div>` : "") +
+    (kette.length ? `<div class="ik-kette" title="Abgeleitet aus den Beziehungen">` + kette.map(s => `<span class="l" title="${esc(s.weg)}">${esc(s.titel)}</span><span class="w">${
+      s.text ? esc(we[s.key].join(", ")) : we[s.key].map(x => `<span data-oeffne="${esc(x)}">${esc(nameVon(x))}</span>`).join(", ")}</span>`).join("") + `</div>` : "") +
+    `</div>`;
+  // Reiter: Eigenschaften | Beziehungen (Zahl) | Notiz (Punkt) — man sieht, was dahinter liegt.
+  // Wer gerade ein Feld bearbeitet oder zuordnet, bleibt in seinem Reiter.
+  const direkt = sp.filter(s => s.pfad.length === 1);
+  const nBez = direkt.reduce((n, s) => n + (we[s.key]?.length || 0), 0);
+  const reiter = A.zuordnen ? "beziehungen" : A.bearb ? "eigenschaften" : (A.insReiter || "eigenschaften");
+  h += `<div class="ins-reiter">` + [["eigenschaften", "Eigenschaften", "", "Felder des Objekts – Klick auf einen Wert ändert ihn"],
+      ["beziehungen", "Beziehungen", `<i>${nBez}</i>`, "Direkte Beziehungen: zuordnen und lösen; darunter, was über mehrere Schritte dazugehört"],
+      ["notiz", "Notiz", k.notiz ? `<span class="punkt2"></span>` : "", k.notiz ? "Notiz vorhanden" : "Freie Notiz zu diesem Objekt"]]
+    .map(([w, l, z, tt]) => `<button data-reiter="${w}" class="${reiter === w ? "an" : ""}" title="${tt}">${l}${z}</button>`).join("") + `</div>`;
+  if (reiter === "eigenschaften") {
+    h += `<div class="karte">` +
+      // alte frei angelegte Felder: sichtbar, damit nichts verloren geht, aber nur noch zum Leeren
+      [...fl, ...frei.map(x => ({name: x, titel: x, hinweis: "Nicht im Modell: bitte in die Notiz übernehmen und hier leeren."}))].map(f => {
+        const v = k.felder[f.name] ?? "", wird = A.bearb === f.name;
+        const w = wird ? eingabe(f, v, "i-feld") : `<span class="w${v === "" ? (k.fehlt.includes(f.name) ? " fehlt" : " leer") : ""}" data-feld="${esc(f.name)}" title="${esc(v)}">${v === "" ? (k.fehlt.includes(f.name) ? "fehlt" : "–") : esc(v)}</span>`;
+        return `<div class="zeile"><span class="l" title="${esc(f.hinweis || "")}">${esc(f.titel || f.name)}${f.pflicht ? ' <span class="stern">*</span>' : ""}${f.hinweis ? ' <span style="color:var(--leise)">ⓘ</span>' : ""}</span>${w}</div>`;
+      }).join("") + `</div>`;
+  } else if (reiter === "beziehungen") {
+    h += `<div>`;
+    for (const s of direkt) {
+      const st = s.pfad[0], ziele = (we[s.key] || []).slice().sort((a, b) => vergleich(nameVon(a), nameVon(b)));
+      const titel = st.typ === t ? (st.richtung === "aus" ? "Nachfolger" : "Vorgänger") : st.typ;
+      h += `<div class="bez"><div class="titel"><span>${esc(titel)}</span><em>${st.richtung === "aus" ? "→ " : "← "}${esc(st.art)}</em></div><div class="marken">` +
+        ziele.map(z => `<span class="marke2"><span data-oeffne="${esc(z)}">${esc(nameVon(z))}</span><button data-loesen="${esc(s.key)}|${esc(z)}" title="Beziehung entfernen">×</button></span>`).join("") +
+        `<button class="plus" data-zuordnen="${esc(s.key)}">＋ ${esc(st.typ)}</button></div>` +
+        (A.zuordnen === s.key ? `<div class="zuordnen"><input id="i-zu" list="i-zu-l" placeholder="${esc(st.typ)} suchen oder neu …" autocomplete="off"><datalist id="i-zu-l">${
+          A.z.knoten.filter(x => x.typ === st.typ && x.ref !== r && !ziele.includes(x.ref)).sort((a, b) => vergleich(a.name, b.name)).map(x => `<option value="${esc(x.name)}">`).join("")}</datalist>` +
+          `<button class="k" id="i-zu-ok">OK</button></div>` + kantenFelderHtml(st.art).replace('id="n-kf"', 'id="i-kf"') : "") + `</div>`;
+    }
+    h += `</div>`;
+    const weitere = sp.filter(s => s.pfad.length > 1 && !s.standard && we[s.key]?.length);
+    if (weitere.length) h += `<div class="ins-zwischen" title="Abgeleitet über mehrere Beziehungen; gepflegt wird am jeweiligen Objekt">Über mehrere Schritte</div><div class="kette">` + weitere.map(s =>
+      `<div class="glied"><span class="l" title="${esc(s.weg)}">${esc(s.titel)}</span><span class="w">${we[s.key].map(x => `<span data-oeffne="${esc(x)}">${esc(nameVon(x))}</span>`).join(", ")}</span></div>`).join("") + `</div>`;
+  } else {
+    h += `<textarea class="notiz gross" id="i-notiz" placeholder="Was nicht ins Modell passt, z. B. „qualifiziert bis 03/2027 laut Plan“">${esc(k.notiz)}</textarea>`;
   }
-  h += `</div>`;
-  const weitere = sp.filter(s => s.pfad.length > 1 && !s.standard && we[s.key]?.length);
-  if (weitere.length) h += kopf("Über mehrere Schritte") + `<div class="kette">` + weitere.map(s =>
-    `<div class="glied"><span class="l" title="${esc(s.weg)}">${esc(s.titel)}</span><span class="w">${we[s.key].map(x => `<span data-oeffne="${esc(x)}">${esc(nameVon(x))}</span>`).join(", ")}</span></div>`).join("") + `</div>`;
-  h += kopf("Notiz") + `<div><textarea class="notiz" id="i-notiz" placeholder="Notiz …">${esc(k.notiz)}</textarea></div>`;
   el.innerHTML = h;
-  // Zugeklappte Abschnitte: der Block nach dem Kopf wird ausgeblendet
-  el.querySelectorAll("[data-insabschn]").forEach(kp => {
-    if (A.insZu.has(kp.dataset.insabschn) && kp.nextElementSibling) kp.nextElementSibling.hidden = true;
-    kp.onclick = () => { const n = kp.dataset.insabschn; A.insZu.has(n) ? A.insZu.delete(n) : A.insZu.add(n); ls.schreib("insZu", [...A.insZu]); inspektor(); };
+  el.querySelectorAll("[data-reiter]").forEach(b => b.onclick = () => {
+    A.insReiter = b.dataset.reiter; A.zuordnen = null; A.bearb = null; ls.schreib("insReiter", A.insReiter); inspektor();
   });
 
   el.querySelectorAll("[data-oeffne]").forEach(x => x.onclick = () => oeffne(x.dataset.oeffne));
@@ -1334,7 +1487,7 @@ function inspektor() {
     zu.onkeydown = e => { if (e.key === "Enter") ok(); if (e.key === "Escape") { A.zuordnen = null; inspektor(); } };
   }
   const no = $("#i-notiz");
-  no.onblur = () => { if (no.value !== k.notiz) tu("aendern", {ref: r, notiz: no.value}); };
+  if (no) no.onblur = () => { if (no.value !== k.notiz) tu("aendern", {ref: r, notiz: no.value}); };
 }
 
 // --- Löschen, Kopieren, Kontextmenü ------------------------------------------

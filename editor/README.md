@@ -12,7 +12,8 @@ dichte Tabelle, Werkzeug- und Statusleiste, Kontextmenü, verschiebbare
 Bereiche): links Primär (Organisation: Plant ›
 Equipment, Ort: Raum › Equipment, Prozesse: Prozess › Schritt, oder ein beliebiges Objekt), oben Sekundär
 (welcher Typ als Zeilen), in der Mitte die Tabelle mit eigenen und abgeleiteten
-Spalten, rechts der Inspektor zum Pflegen und Zuordnen. Tabellenlayouts sind
+Spalten, rechts die Eigenschaften (Kopfkarte, Reiter Eigenschaften |
+Beziehungen | Notiz) zum Pflegen und Zuordnen. Tabellenlayouts sind
 Varianten je Typ und liegen beim Bestand (`layouts.json`). **Produkte:**
 Endprodukt ▸ Komponenten links; bei einem Material als Bereich **Herkunft |
 Verwendung** entlang des Materialflusses (`Editor.fluss`: Input/Output der
@@ -88,14 +89,14 @@ beim Verknüpfen verlangt. Wer ohne diese Prüfung arbeiten will:
   seiner Schritte ausführt; `kontext` (Raum, Plant, Prozess, Prozessschritt)
   erscheint in der Tabelle ab Werk als Spalte, auch zwei Schritte entfernt;
   `spaltenwahl` (`{"Material": ["Prozessschritt", "Prozess"]}`) nennt je Typ die
-  Zieltypen, deren abgeleitete Spalten der Dialog „Spalten …“ direkt anbietet —
+  Zieltypen, deren abgeleitete Spalten der Dialog „Spalten wählen …“ direkt anbietet —
   die übrigen kommen vom Server mit `weitere` und stehen zugeklappt darunter
   (Inhalt, Standardlayout und Inspektor ändern sich nicht); Typen ohne Eintrag
   zeigen alle. Facetten aus abgeleiteten Spalten (für Produkt, Stufe) markiert
   der Server mit `facette`; `produktbaum()` liefert je Produkt `zukauf`
   (Blatt-Material nach `fluss.blatt`).
 - `steckbrief` (Plant, Raum, Prozess, Prozessschritt, Dokument): zu diesen Typen
-  stehen die Beziehungen des Bereichs in der Kopfzeile über der Tabelle, neben
+  stehen die Beziehungen des Bereichs in der Adresszeile neben dem Bereich, neben
   seinen eigenen Feldern (`Editor.steckbrief`, kommt mit der Tabelle).
 - `python editor/beispiel.py --bestand editor/bestand_beispiel` baut einen
   Beispielbestand: Fertigung eines Teststreifens über Chemlabor, Siebdruck
