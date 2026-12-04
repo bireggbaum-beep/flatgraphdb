@@ -21,6 +21,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from flatgraph import FlatGraphDB, KanteExistiert  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import prozesslogik  # noqa: E402
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 
@@ -287,6 +289,7 @@ class Editor:
     def zustand(self):
         db = self.db
         knoten, refs = [], set()
+        luecken = self._luecken()
         for typ in sorted(db.list_collections()):
             for kid, d in db.list_nodes(typ, readonly=True).items():
                 ref = f"{typ}/{kid}"
@@ -298,7 +301,7 @@ class Editor:
                              if f["pflicht"] and f["name"] != nf
                              and d.get(f["name"]) in (None, "")]
                 knoten.append({
-                    "ref": ref, "typ": _anzeige(typ), "luecken": self._fluss_luecken(ref, d),
+                    "ref": ref, "typ": _anzeige(typ), "luecken": luecken.get(ref, []),
                     "name": d.get(nf) or kid,
                     "felder": {k: v for k, v in d.items()
                                if k not in (nf, "notiz") and not k.startswith("_") and v != ""},
@@ -388,7 +391,7 @@ class Editor:
             ergebnis[typ] = [p for p in kurz if not self._ist_grob(von, p)] or kurz
         return ergebnis
 
-    # --- Materialfluss: Herkunft und Verwendung -----------------------------
+    # --- Prozesslogik: Daten aus dem Bestand in die Engine (prozesslogik.py) ---
 
     def _fl(self, art):
         return self._art_b(self.modell.fluss[art])
@@ -396,98 +399,55 @@ class Editor:
     def _ist(self, d, regel):
         return bool(regel) and str((d or {}).get(regel.get("feld"), "")) in regel.get("werte", [])
 
-    def _fluss_luecken(self, ref, d):
-        """Ein Material, das kein Schritt erzeugt und das weder Rohstoff noch
-        Zukaufteil ist: hier bricht die Herkunft ab."""
-        f = self.modell.fluss if self.modell else None
-        if not f or ref.partition("/")[0] != "Material" or self._ist(d, f["blatt"]):
-            return []
-        if self.db.get_connected(ref, "in", self._fl("output")):
-            return []
-        return ["wird von keinem Schritt erzeugt (weder Rohstoff noch Zukaufteil)"]
-
-    def _folge(self, schritt, richtung):
-        """Nachbarschritte im Ablauf ohne Schleifen (eine Schleife führt zurück)."""
-        nicht = self.modell.fluss["folge_nicht"]
-        ergebnis = []
-        for _eid, e in self.db.get_connected_edges(schritt, "in" if richtung == "zurueck" else "out", self._fl("folge")):
-            if nicht & {str(v) for v in e.values()}:
+    def _prozessgraph(self):
+        """Schritte, Pfeile und Material aus dem Bestand als Graph der
+        Prozesslogik. Rechnen tut nur die Engine; hier wird nur gelesen."""
+        f = self.modell.fluss
+        S, P, M = "Prozessschritt", "Prozess", "Material"
+        nf_s, idf_s = self._namefeld(S), self._idfeld(S)
+        schritte = {f"{S}/{k}": {"name": d.get(nf_s) or k, "id": str(d.get(idf_s, "") or ""), "typ": d.get("ProcessstepType", "")}
+                    for k, d in self.db.list_nodes(S, readonly=True).items()}
+        materialien = {f"{M}/{k}": {**d, "name": d.get(self._namefeld(M)) or k} for k, d in self.db.list_nodes(M, readonly=True).items()}
+        prozesse = {f"{P}/{k}": {"name": d.get(self._namefeld(P)) or k} for k, d in self.db.list_nodes(P, readonly=True).items()}
+        teil, folge, ein, aus = self._art_b("ist Teil von"), self._fl("folge"), self._fl("input"), self._fl("output")
+        prozess_von, pfeile, inputs, outputs = {s: [] for s in schritte}, [], {}, {}
+        for e in self.db.list_edges().values():
+            v, z, art = e["source"], e["target"], e["type"]
+            if v not in schritte:
                 continue
-            gegen = e["source"] if richtung == "zurueck" else e["target"]
-            if self.db.get_node(gegen, readonly=True) is not None:
-                ergebnis.append(gegen)
+            if art == teil and z in prozesse:
+                prozess_von[v].append(z)
+            elif art == folge and z in schritte:
+                pfeile.append((v, z, bool(f["folge_nicht"] & {str(x) for x in e.values()})))
+            elif art == ein and z in materialien:
+                inputs.setdefault(v, []).append(z)
+            elif art == aus and z in materialien:
+                outputs.setdefault(v, []).append(z)
+        for d in (prozess_von, inputs, outputs):
+            for k in d:
+                d[k].sort()
+        return prozesslogik.Graph(schritte, prozess_von, sorted(pfeile), inputs, outputs, materialien, prozesse)
+
+    def _luecken(self):
+        """Befunde an einzelnen Objekten: Material ohne Herkunft, Schritt ohne
+        oder in mehreren Prozessen (Regeln 1 und 5)."""
+        if not (self.modell and self.modell.fluss):
+            return {}
+        g = self._prozessgraph()
+        ergebnis = {}
+        for ref, text in prozesslogik.material_luecken(g, lambda d: self._ist(d, self.modell.fluss["blatt"])).items():
+            ergebnis.setdefault(ref, []).append(text)
+        for ref, text in prozesslogik.schritt_befunde(g).items():
+            ergebnis.setdefault(ref, []).append(text)
         return ergebnis
 
     def fluss(self, start, richtung="herkunft"):
-        """Alles, was entlang des Materialflusses vor (Herkunft) oder nach
-        (Verwendung) `start` liegt: {ref: stufe} für Schritte und Materialien.
-
-        Herkunft: Material <- erzeugender Schritt <- seine Inputs (eine Stufe
-        tiefer) und seine Vorgänger im Ablauf (gleiche Stufe). Erzeugt ein
-        Vorgänger selbst ein Material, zählt dieses als nächste Stufe — so
-        landen lose Teststreifen unter der Dose, nicht daneben. Verwendung
-        spiegelbildlich. Gemeinsame Zwischenprodukte (ein Pool für mehrere
-        Lösungen) erscheinen in jeder Kette, in die sie eingehen."""
-        import heapq
+        """Herkunft oder Verwendung über Material (Regel 6): {ref: Stufe} für
+        Materialien und Schritte. `start`: Material, Schritt oder Prozess."""
         if not (self.modell and self.modell.fluss):
             raise Fehler("Für Herkunft und Verwendung fehlt der Abschnitt „fluss“ in regeln.json.")
-        ein, aus = self._fl("input"), self._fl("output")
-        typ = start.partition("/")[0]
-        stufe, offen = {}, []          # kleinste Stufe zuerst, damit jedes Objekt seine kleinste bekommt
-
-        def besuche(ref, s):
-            if s < stufe.get(ref, 1 << 30):
-                stufe[ref] = s
-                heapq.heappush(offen, (s, ref))
-        if typ == "Prozess":
-            for s_ in self.db.get_connected(start, "in", target_collection="Prozessschritt"):
-                besuche(s_, 0)
-        else:
-            besuche(start, 0)
-        while offen:
-            s, ref = heapq.heappop(offen)
-            if s > stufe.get(ref, s):
-                continue
-            if ref.startswith("Material/"):
-                nach = self.db.get_connected(ref, "in", aus if richtung == "herkunft" else ein)
-                for schritt in nach:
-                    besuche(schritt, s)
-                continue
-            if richtung == "herkunft":
-                for m in self.db.get_connected(ref, "out", ein):
-                    besuche(m, s + 1)
-                for v in self._folge(ref, "zurueck"):
-                    erzeugt = self.db.get_connected(v, "out", aus)
-                    for m in erzeugt:
-                        besuche(m, s + 1)
-                    if not erzeugt:
-                        besuche(v, s)
-            else:
-                for m in self.db.get_connected(ref, "out", aus):
-                    besuche(m, s + 1)
-                for n in self._folge(ref, "vor"):
-                    besuche(n, s)
-        if richtung == "herkunft" and typ == "Material":
-            for s_ in self._nachbehandlung(start):
-                besuche(s_, 0)
-        return stufe
-
-    def _nachbehandlung(self, material):
-        """Was nach dem erzeugenden Schritt mit dem Material geschieht, ohne
-        dass es eine neue Materialnummer bekommt: Nachfolger, solange kein
-        anderes Material eingeht und keins entsteht (Kalibrierung, Lagerung) —
-        die Montage, in die weitere Teile eingehen, gehört nicht mehr dazu."""
-        ein, aus = self._fl("input"), self._fl("output")
-        gesehen, offen = set(), list(self.db.get_connected(material, "in", aus))
-        while offen:
-            for n in self._folge(offen.pop(), "vor"):
-                if n in gesehen:
-                    continue
-                if self.db.get_connected(n, "out", aus) or set(self.db.get_connected(n, "out", ein)) - {material}:
-                    continue
-                gesehen.add(n)
-                offen.append(n)
-        return gesehen
+        g = self._prozessgraph()
+        return (prozesslogik.herkunft if richtung == "herkunft" else prozesslogik.verwendung)(g, start)
 
     def fluss_bereich(self, start, richtung="herkunft"):
         """Der Bereich entlang des Flusses, je Typ: Schritte und Materialien aus
@@ -506,29 +466,26 @@ class Editor:
         ergebnis["Material"].discard(start)
         return {t: sorted(v) for t, v in ergebnis.items() if v}
 
-    def produkte(self):
+    def produkte(self, g=None):
         """Endprodukte: Materialien vom Produkttyp, die nirgends mehr eingehen."""
-        f = self.modell.fluss if self.modell else None
-        if not f:
+        if not (self.modell and self.modell.fluss):
             return []
-        return sorted(f"Material/{k}" for k, d in self.db.list_nodes("Material", readonly=True).items()
-                      if self._ist(d, f["produkt"]) and not self.db.get_connected(f"Material/{k}", "in", self._fl("input")))
+        return prozesslogik.produkte(g or self._prozessgraph(), lambda d: self._ist(d, self.modell.fluss["produkt"]))
 
     def produktbaum(self):
         """Seitenleiste: Endprodukt ▸ Komponenten (Stufe 1 der Herkunft)."""
-        kinder = {}
-        for p in self.produkte():
-            kinder[p] = sorted(r for r, s in self.fluss(p).items() if s == 1 and r.startswith("Material/"))
-        return {"kinder": kinder, "ohne": []}
+        g = self._prozessgraph()
+        return {"kinder": {p: prozesslogik.komponenten(g, p) for p in self.produkte(g)}, "ohne": []}
 
     def _produktspalten(self, typ, refs):
         """Zusatzspalten für Material: in welche Endprodukte es eingeht und auf
         welcher Stufe (0 = das Produkt, 1 = direkte Komponente …)."""
         if typ != "Material" or not (self.modell and self.modell.fluss):
             return [], {}
+        g = self._prozessgraph()
         fuer, stufe = {}, {}
-        for p in self.produkte():
-            for r, s in self.fluss(p).items():
+        for p in self.produkte(g):
+            for r, s in prozesslogik.herkunft(g, p).items():
                 if r.startswith("Material/"):
                     fuer.setdefault(r, set()).add(p)
                     stufe[r] = min(stufe.get(r, s), s)
@@ -588,6 +545,10 @@ class Editor:
             mit |= k
         ohne = sorted(f"{self._typ_b(unten)}/{k}" for k in self.db.list_nodes(self._typ_b(unten), readonly=True)
                       if f"{self._typ_b(unten)}/{k}" not in mit)
+        if self.modell and self.modell.fluss and (oben, unten) == ("Prozess", "Prozessschritt"):
+            # Schritte eines Prozesses in Ablaufreihenfolge — dieselbe wie im Ablaufbild
+            g = self._prozessgraph()
+            kinder = {p: [s for s in prozesslogik.ablauf(g, p)["folge"] if s in set(k)] for p, k in kinder.items()}
         return {"kinder": kinder, "ohne": ohne}
 
     def spalten(self, typ, max_hops=2):
@@ -1096,6 +1057,13 @@ class Editor:
         """Gleiche Kante zweimal ist kein Fehler, sondern nichts zu tun."""
         art_k = self.modell.kanon_art(art) if self.modell else None
         art = self._art_b(art)
+        if self.modell and self.modell.fluss and art_k == self.modell.fluss["folge"]:
+            # Regel 2: Nachfolger nur im selben Prozess; Prozesse hängen über Material zusammen
+            teil = self._art_b("ist Teil von")
+            pv, pn = (set(self.db.get_connected(r, "out", teil, target_collection="Prozess")) for r in (von, nach))
+            if pv and pn and not pv & pn:
+                raise Fehler("„Führt zu Nachfolger“ gibt es nur innerhalb eines Prozesses. "
+                             "Prozesse hängen über Material zusammen: Output des einen ist Input des anderen.")
         if self._regeln_gelten():
             tv, tn = von.partition("/")[0], nach.partition("/")[0]
             if not any(r == "aus" for _, r in self.modell.zwischen(tv, tn, art_k)):
@@ -1133,104 +1101,59 @@ class Editor:
                                 gerichtet=alt.get("gerichtet", True))
 
     # --- Ablauf eines Prozesses: lesen, zeichnen, als Liste bearbeiten -------
+    # Was ein Ablauf ist (Reihenfolge, Start, Ende, Befunde, Liste) entscheidet
+    # prozesslogik.py; hier werden nur Namen ergänzt und Änderungen geschrieben.
 
     def _schritte(self, prozess):
         return self.db.get_connected(prozess, "in", self._art_b("ist Teil von"), target_collection="Prozessschritt")
 
     def _nachfolger(self, schritt):
-        """[(ziel, übergang)] aller Pfeile zum Nachfolger, Schleifen eingeschlossen."""
-        ergebnis = []
-        for _eid, e in self.db.get_connected_edges(schritt, "out", self._fl("folge")):
-            if self.db.get_node(e["target"], readonly=True) is not None:
-                ergebnis.append((e["target"], e.get("TransitionType", "")))
-        return ergebnis
-
-    def _ist_schleife(self, uebergang):
-        return uebergang in self.modell.fluss["folge_nicht"]
+        """[(ziel, Übergang)] aller Pfeile zum Nachfolger."""
+        return [(e["target"], e.get("TransitionType", "")) for _eid, e in self.db.get_connected_edges(schritt, "out", self._fl("folge"))
+                if self.db.get_node(e["target"], readonly=True) is not None]
 
     def ablauf(self, prozess):
-        """Die Schritte eines Prozesses in Ablaufreihenfolge (Schleifen zählen
-        nicht), mit Ebene für die Zeichnung, Start/Ende und den Pfeilen; dazu
-        Vorgänger und Nachfolger aus anderen Prozessen. `zeilen` ist dieselbe
-        Folge als bearbeitbare Liste: eine leere Nachfolger-Zelle heisst „die
-        nächste Zeile“, „–“ heisst kein Nachfolger."""
+        """Ablauf eines Prozesses für Bild und Liste: Schritte in Reihenfolge mit
+        Ebene, Start und Ende, die Pfeile, Nachbarprozesse über Material
+        (je Material und Prozess ein Kasten), Befunde und die Eingabeliste."""
         if self.db.get_node(prozess, readonly=True) is None:
             raise Fehler("Diesen Prozess gibt es nicht (mehr).")
-        schritte = set(self._schritte(prozess))
-        namen = lambda r: str((self.db.get_node(r, readonly=True) or {}).get(self._namefeld(r.partition("/")[0]), r))
-        idf = self._idfeld("Prozessschritt")
-        nach = {s: self._nachfolger(s) for s in schritte}
-        vor = {s: [] for s in schritte}
-        for s, ns in nach.items():
-            for z, u in ns:
-                if z in vor and not self._ist_schleife(u):
-                    vor[z].append(s)
-        # Reihenfolge: Kahn über die Pfeile ohne Schleifen, bei Gleichstand nach ID und Name
-        schluessel = lambda r: (str((self.db.get_node(r, readonly=True) or {}).get(idf, "")), namen(r).casefold())
-        rest = {s: len(vor[s]) for s in schritte}
-        bereit = sorted([s for s in schritte if not rest[s]], key=schluessel)
-        folge, ebene = [], {s: 0 for s in schritte}
-        while bereit or len(folge) < len(schritte):
-            if not bereit:                       # Kreis ohne Schleifen-Markierung: nicht hängen bleiben
-                bereit = [min((s for s in schritte if s not in folge), key=schluessel)]
-            s = bereit.pop(0)
-            if s in folge:
-                continue
-            folge.append(s)
-            for z, u in sorted(nach[s], key=lambda x: schluessel(x[0])):
-                if z in rest and not self._ist_schleife(u) and z not in folge:
-                    ebene[z] = max(ebene[z], ebene[s] + 1)
-                    rest[z] -= 1
-                    if rest[z] <= 0:
-                        bereit.append(z)
-                        bereit.sort(key=schluessel)
-        knoten, kanten, fremd = [], [], []
-        ein_art, aus_art = self._fl("input"), self._fl("output")
-        for i, s in enumerate(folge):
-            d = self.db.get_node(s, readonly=True)
-            fremd_vor = [v for v in self.db.get_connected(s, "in", self._fl("folge")) if v not in schritte]
-            knoten.append({
-                "ref": s, "name": namen(s), "id": str(d.get(idf, "")), "typ": d.get("ProcessstepType", ""),
-                "ebene": ebene[s],
-                "start": not vor[s], "ende": not any(z in schritte and not self._ist_schleife(u) for z, u in nach[s]),
-                "equipment": sorted(self.db.get_connected(s, "in", self._art_b("führt aus"), target_collection="Equipment")),
-                "input": sorted(self.db.get_connected(s, "out", ein_art)),
-                "output": sorted(self.db.get_connected(s, "out", aus_art))})
-            for z, u in nach[s]:
-                kanten.append({"von": s, "nach": z, "uebergang": u, "schleife": self._ist_schleife(u)})
-                if z not in schritte:
-                    fremd.append({"ref": z, "richtung": "nach", "an": s, "prozess": [namen(p) for p in self.db.get_connected(z, "out", self._art_b("ist Teil von"))]})
-            for v in fremd_vor:
-                u = next((uu for zz, uu in self._nachfolger(v) if zz == s), "")
-                kanten.append({"von": v, "nach": s, "uebergang": u, "schleife": self._ist_schleife(u)})
-                fremd.append({"ref": v, "richtung": "vor", "an": s, "prozess": [namen(p) for p in self.db.get_connected(v, "out", self._art_b("ist Teil von"))]})
-        # Als Liste: die nächste Zeile ist immer Nachfolger (ihr Übergang in der Spalte
-        # „Übergang“); „Nachfolger“ nennt nur zusätzliche, je mit Übergang in [ ];
-        # „–“ heisst: nicht zur nächsten Zeile weiter
-        zeilen = []
-        for i, k in enumerate(knoten):
-            naechster = folge[i + 1] if i + 1 < len(folge) else None
-            ns = nach[k["ref"]]
-            weiter = next((u for z, u in ns if z == naechster), None)
-            extra = [namen(z) + (f" [{u}]" if u and u != "Normal" else "") for z, u in ns if z != naechster]
-            if naechster and weiter is None:
-                extra.insert(0, "–")
-            nf, ue = "; ".join(extra), (weiter or "Normal") if weiter is not None else ""
-            zeilen.append({"name": k["name"], "id": k["id"], "typ": k["typ"],
-                           "equipment": "; ".join(namen(r) for r in k["equipment"]),
-                           "input": "; ".join(namen(r) for r in k["input"]),
-                           "output": "; ".join(namen(r) for r in k["output"]),
-                           "nachfolger": nf, "uebergang": ue})
-        return {"knoten": knoten, "kanten": kanten, "fremd": fremd, "zeilen": zeilen}
+        g = self._prozessgraph()
+        ab = prozesslogik.ablauf(g, prozess)
+        zellen = prozesslogik.nachfolger_zellen(g, ab)
+        fuehrt = self._art_b("führt aus")
+        knoten = [{"ref": s, "name": g.name(s), "id": g.schritte[s]["id"], "typ": g.schritte[s]["typ"],
+                   "ebene": ab["ebene"][s], "start": s in ab["start"], "ende": s in ab["ende"],
+                   "equipment": sorted(self.db.get_connected(s, "in", fuehrt, target_collection="Equipment")),
+                   "input": g.inputs.get(s, []), "output": g.outputs.get(s, [])} for s in ab["folge"]]
+        kanten = [{"von": v, "nach": z, "schleife": r} for v, z, r in ab["pfeile"]]
+        fremd = {}
+        for richtung, liste in (("vor", ab["zufluss"]), ("nach", ab["abfluss"])):
+            for f in liste:
+                kid = f"{richtung}|{f['material']}|{f['prozess']}"
+                fremd.setdefault(kid, {"id": kid, "ref": f["prozess"], "richtung": richtung, "material": g.name(f["material"]),
+                                       "prozess": g.name(f["prozess"]), "an": []})["an"].append(f["schritt"])
+                kanten.append({"von": kid, "nach": f["schritt"], "schleife": False} if richtung == "vor"
+                              else {"von": f["schritt"], "nach": kid, "schleife": False})
+        name = lambda r: g.name(r) if r in g.schritte or r in g.materialien else str(
+            (self.db.get_node(r, readonly=True) or {}).get(self._namefeld(r.partition("/")[0]), r))
+        zeilen = [{"name": k["name"], "id": k["id"], "typ": k["typ"], "nachfolger": zellen[i],
+                   "equipment": "; ".join(name(r) for r in k["equipment"]),
+                   "input": "; ".join(name(r) for r in k["input"]), "output": "; ".join(name(r) for r in k["output"])}
+                  for i, k in enumerate(knoten)]
+        return {"knoten": knoten, "kanten": kanten, "fremd": list(fremd.values()), "zeilen": zeilen,
+                "befunde": [{"art": b["art"], "text": b["text"]} for b in ab["befunde"]]}
 
     def ablauf_speichern(self, prozess, zeilen, probe=True):
         """Den Ablauf aus einer bearbeiteten Liste übernehmen. Je Zeile ein
         Schritt (gefunden über ID, sonst Name im Prozess), sein Schritttyp,
         die ausführenden Equipments, Input und Output und die Pfeile zum
-        Nachfolger. Diese Mengen werden ersetzt, nicht ergänzt. Fehlende
-        Equipments und Materialien werden angelegt und genannt. Schritte des
-        Prozesses, die nicht mehr in der Liste stehen, bleiben bestehen und
-        werden gemeldet. Alles oder nichts; mit `probe` wird zurückgerollt."""
+        Nachfolger (Regeln der Liste: prozesslogik.pfeile_aus_liste). Diese
+        Mengen werden ersetzt, nicht ergänzt. Fehlende Equipments und
+        Materialien werden angelegt und genannt. Schritte des Prozesses, die
+        nicht mehr in der Liste stehen, bleiben bestehen und werden gemeldet;
+        die Befunde des neuen Ablaufs kommen als Warnungen mit. Alles oder
+        nichts; mit `probe` wird zurückgerollt."""
         if self.db.get_node(prozess, readonly=True) is None:
             raise Fehler("Diesen Prozess gibt es nicht (mehr).")
         erg = {"neu": [], "geaendert": [], "gleich": 0, "neue_ziele": {}, "warnungen": [], "fehler": [], "uebernommen": False}
@@ -1246,16 +1169,11 @@ class Editor:
 
     def _ablauf_lauf(self, prozess, zeilen, erg):
         typ_s, nf_s, idf_s = "Prozessschritt", self._namefeld("Prozessschritt"), self._idfeld("Prozessschritt")
-        teil, fuehrt = self._art_b("ist Teil von"), self._art_b("führt aus")
-        folge_art = self.modell.fluss["folge"]
-        uebergaenge = next((f["optionen"] for f in self.modell.kantenfelder.get(folge_art, []) if f["name"] == "TransitionType"), [])
+        teil, fuehrt, folge = self._art_b("ist Teil von"), self._art_b("führt aus"), self._fl("folge")
+        rueck_wert = sorted(self.modell.fluss["folge_nicht"])[0]
         zeilen = [{k: str(v or "").strip() for k, v in z.items()} for z in zeilen if str(z.get("name") or "").strip()]
-        gesehen = {}
-        for nr, z in enumerate(zeilen, 1):
-            gesehen.setdefault(z["name"].casefold(), []).append(nr)
-        for n, nrn in gesehen.items():
-            if len(nrn) > 1:
-                erg["fehler"].append({"zeile": nrn[0], "text": f"„{zeilen[nrn[0] - 1]['name']}“ steht mehrfach in der Liste (Zeilen {', '.join(map(str, nrn))})."})
+        pfeile, fehler = prozesslogik.pfeile_aus_liste([z["name"] for z in zeilen], [z.get("nachfolger", "") for z in zeilen])
+        erg["fehler"] += [{"zeile": nr, "text": text} for nr, text in fehler]
         if erg["fehler"]:
             return
         vorher = set(self._schritte(prozess))
@@ -1291,10 +1209,10 @@ class Editor:
             for gegen, eid in ist.items():
                 if gegen not in menge:
                     self.db.delete_edge(eid)
-                    geaendert.add(1)
+                    geaendert.add(gegen)
             for z in menge - set(ist):
                 self.verknuepfe(ref, z, self._art_zeigen(art), richtung)
-                geaendert.add(1)
+                geaendert.add(z)
 
         refs = []
         for nr, z in enumerate(zeilen, 1):
@@ -1323,86 +1241,69 @@ class Editor:
                 refs.append(None)
         if erg["fehler"]:
             return
-        alle_schritte = set(refs)
+        liste = lambda zelle: [w.strip() for w in zelle.split(";") if w.strip()]
+        geaendert = {r: set() for r in refs}
         for nr, (z, ref) in enumerate(zip(zeilen, refs), 1):
-            geaendert = set()
             try:
-                liste = lambda zelle: [w.strip() for w in zelle.split(";") if w.strip()]
-                ersetze(ref, {ziel("Equipment", w) for w in liste(z.get("equipment", ""))}, fuehrt, "ein", "Equipment", geaendert)
-                ersetze(ref, {ziel("Material", w) for w in liste(z.get("input", ""))}, self._fl("input"), "aus", "Material", geaendert)
-                ersetze(ref, {ziel("Material", w) for w in liste(z.get("output", ""))}, self._fl("output"), "aus", "Material", geaendert)
-                # Nachfolger: die nächste Zeile immer (ausser „–“ steht in der Zelle), dazu
-                # die genannten, auch aus anderen Prozessen, je mit Übergang in [ ].
-                # So hängt sich eine angefügte oder eingefügte Zeile von selbst in die Kette.
-                soll = {}
-                standard = z.get("uebergang") or "Normal"
-                eintraege = liste(z.get("nachfolger", ""))
-                ohne_naechste = any(w in ("–", "-") for w in eintraege)
-                if nr < len(refs) and not ohne_naechste:
-                    soll[refs[nr]] = standard
-                for w in eintraege:
-                    if w in ("–", "-"):
-                        continue
-                    m = re.match(r"^(.*?)\s*\[(.+)\]$", w)
-                    name, ue = (m.group(1), m.group(2)) if m else (w, standard)
-                    if uebergaenge and ue not in uebergaenge:
-                        raise Fehler(f"Übergang „{ue}“ gibt es nicht. Erlaubt: {', '.join(uebergaenge)}.")
-                    zr = finde(typ_s, name, alle_schritte)
-                    if not zr:
-                        raise Fehler(f"Nachfolger „{name}“ gibt es nicht.")
-                    soll[zr] = ue
-                ist = {}
-                for eid, e in self.db.get_connected_edges(ref, "out", self._fl("folge")):
-                    ist[e["target"]] = (eid, e.get("TransitionType", ""))
-                for zr, (eid, ue) in ist.items():
-                    if soll.get(zr) != (ue or "Normal") or zr not in soll:
-                        self.db.delete_edge(eid)
-                        geaendert.add(1)
-                for zr, ue in soll.items():
-                    if zr not in ist or (ist[zr][1] or "Normal") != ue:
-                        self.verknuepfe(ref, zr, folge_art, "aus", {"TransitionType": ue})
-                        geaendert.add(1)
+                ersetze(ref, {ziel("Equipment", w) for w in liste(z.get("equipment", ""))}, fuehrt, "ein", "Equipment", geaendert[ref])
+                ersetze(ref, {ziel("Material", w) for w in liste(z.get("input", ""))}, self._fl("input"), "aus", "Material", geaendert[ref])
+                ersetze(ref, {ziel("Material", w) for w in liste(z.get("output", ""))}, self._fl("output"), "aus", "Material", geaendert[ref])
             except Fehler as f:
                 erg["fehler"].append({"zeile": nr, "text": str(f)})
-                continue
-            if geaendert and z["name"] not in erg["neu"] and z["name"] not in erg["geaendert"]:
+        # Pfeile zwischen den Schritten der Liste: genau die aus der Liste. Pfeile zu
+        # Schritten ausserhalb (anderer Prozess) bleiben unberührt — sie sind ein Befund.
+        soll = {(refs[i], refs[j]): rueck for i, j, rueck in pfeile}
+        menge = set(refs)
+        for ref in refs:
+            for eid, e in self.db.get_connected_edges(ref, "out", folge):
+                if e["target"] not in menge:
+                    continue
+                ist_rueck = bool(self.modell.fluss["folge_nicht"] & {str(x) for x in e.values()})
+                if soll.get((ref, e["target"])) != ist_rueck:
+                    self.db.delete_edge(eid)
+                    geaendert[ref].add(e["target"])
+        for (v, z), rueck in soll.items():
+            if not any(e["target"] == z and bool(self.modell.fluss["folge_nicht"] & {str(x) for x in e.values()}) == rueck
+                       for _eid, e in self.db.get_connected_edges(v, "out", folge)):
+                self.verknuepfe(v, z, self.modell.fluss["folge"], "aus", {"TransitionType": rueck_wert if rueck else "Normal"})
+                geaendert[v].add(z)
+        for z, ref in zip(zeilen, refs):
+            if geaendert[ref] and z["name"] not in erg["neu"] and z["name"] not in erg["geaendert"]:
                 erg["geaendert"].append(z["name"])
-        # Eine Zeile ohne Vorgänger mitten in der Liste ist meist ein Versehen:
-        # die Zeile darüber nennt ihre Nachfolger ausdrücklich, ohne sie
-        for nr, ref in enumerate(refs[1:], 2):
-            if not any(not self._ist_schleife(e.get("TransitionType", ""))
-                       for _eid, e in self.db.get_connected_edges(ref, "in", self._fl("folge"))):
-                erg["warnungen"].append(f"Zeile {nr} „{zeilen[nr - 1]['name']}“ hat keinen Vorgänger und wird ein zweiter Start. "
-                                        f"Gewollt? Sonst bei der Zeile davor als Nachfolger eintragen.")
         erg["gleich"] = len(zeilen) - len(erg["neu"]) - len(erg["geaendert"])
-        for r in sorted(vorher - alle_schritte):
+        # Befunde des neuen Ablaufs (zweiter Start, Kreis, Pfeil in einen anderen Prozess …)
+        erg["warnungen"] += [b["text"] for b in prozesslogik.ablauf(self._prozessgraph(), prozess)["befunde"]]
+        for r in sorted(vorher - menge):
             erg["warnungen"].append(f"„{name_von(r)}“ steht nicht mehr in der Liste; der Schritt bleibt bestehen, ändern oder löschen im Inspektor.")
 
-    def schritttyp_umstellen(self):
-        """Einmalig für Bestände von vor dem 04.12.2026, als der Typ des
-        Schritts am Pfeil zum Nachfolger stand (ProcessstepType). Der Pfeil
-        behält nur die Art des Übergangs; aus „Gate“ am Pfeil wird der
-        Schritttyp „Prüfung / IPC“ des Schritts davor. Alles oder nichts.
-        Rückgabe: Zahl der umgestellten Beziehungen."""
+    def prozessmodell_umstellen(self):
+        """Einmalig für ältere Bestände: am Pfeil zum Nachfolger bleibt nur
+        Rückführung ja/nein (Regel 4). „Gate“ am Pfeil wird Schritttyp
+        „Prüfung / IPC“ des Schritts davor, „Wartezeit“ am Pfeil wird ein
+        normaler Pfeil (Warten ist ein Schritt), Schleife wird Rückführung.
+        Pfeile zwischen Prozessen werden nicht angefasst, sondern im Ablauf als
+        Befund gemeldet. Alles oder nichts. Rückgabe: Zahl der umgestellten Pfeile."""
         alt_neu = {"Standard-Fertigungsschritt": "Normal", "Gate / In-Process Control (IPC)": "Normal",
-                   "Wartezeit / Haltezeit": "Wartezeit / Haltezeit", "Schleifen-Knoten (Loop)": "Schleife (Rückführung)"}
+                   "Wartezeit / Haltezeit": "Normal", "Schleifen-Knoten (Loop)": "Rückführung",
+                   "Schleife (Rückführung)": "Rückführung", "Normal": "Normal", "Rückführung": "Rückführung"}
         folge = self._art_b(self.modell.fluss["folge"])
         n = 0
         with self.db.transaction():
             for eid, e in list(self.db.list_edges().items()):
-                if e["type"] != folge or "ProcessstepType" not in e:
+                if e["type"] != folge:
                     continue
-                alt = e["ProcessstepType"]
+                alt = e.get("ProcessstepType") or e.get("TransitionType") or "Normal"
+                neu = alt_neu.get(alt, "Normal")
+                if "ProcessstepType" not in e and e.get("TransitionType") == neu:
+                    continue
                 meta = {k: v for k, v in e.items() if k not in _STAMM and not k.startswith("_") and k != "ProcessstepType"}
-                if alt in alt_neu:
-                    meta["TransitionType"] = alt_neu[alt]
+                meta["TransitionType"] = neu
                 quelle = self.db.get_node(e["source"], readonly=True)
                 if alt.startswith("Gate") and quelle is not None and not quelle.get("ProcessstepType"):
                     typ, _, kid = e["source"].partition("/")
                     self.db.update_node(typ, kid, {"ProcessstepType": "Prüfung / IPC (Gate)"})
                 self.db.delete_edge(eid)
-                self.db.create_edge(e["source"], e["target"], e["type"], meta=meta or None,
-                                    gerichtet=e.get("gerichtet", True))
+                self.db.create_edge(e["source"], e["target"], e["type"], meta=meta, gerichtet=e.get("gerichtet", True))
                 n += 1
         return n
 
@@ -1613,16 +1514,16 @@ if __name__ == "__main__":
                    help="Regelwerk Typ-Art-Typ (Annahmen, warnt nur); 'keine' = ohne")
     p.add_argument("--locker", action="store_true",
                    help="Beziehungspaare des Modells nicht erzwingen (nur Arten prüfen)")
-    p.add_argument("--schritttyp-umstellen", action="store_true",
-                   help="einmalig: Schritttyp vom Pfeil an den Schritt verschieben (Bestände vor 04.12.2026), dann beenden")
+    p.add_argument("--umstellen", action="store_true",
+                   help="einmalig: ältere Bestände auf das Prozessmodell vom 04.12.2026 umstellen, dann beenden")
     a = p.parse_args()
     modell = None if a.modell == "keins" else Modell(a.modell)
     if modell and a.regeln != "keine" and os.path.exists(a.regeln):
         for r in modell.lade_wegregeln(a.regeln):
             print("Eintrag in regeln.json passt nicht zum Modell, ignoriert:", r)
     ed = Editor(a.bestand, modell, strikt=not a.locker)
-    if a.schritttyp_umstellen:
-        print(f"{ed.schritttyp_umstellen()} Beziehungen umgestellt in {a.bestand}")
+    if a.umstellen:
+        print(f"{ed.prozessmodell_umstellen()} Pfeile umgestellt in {a.bestand}")
         ed.schliessen()
         sys.exit(0)
     bedienen(ed, a.port)

@@ -170,6 +170,8 @@ textarea.notiz{display:block;width:calc(100% - 16px);margin:6px 8px 10px;min-hei
 .ablauf svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 .leiste2{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:11.5px;color:var(--gedimmt);padding:3px 10px;min-height:30px;border-bottom:1px solid var(--linie);background:var(--panel)}
 .leiste2 i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.befunde{padding:5px 10px;border-bottom:1px solid var(--linie);font-size:12px;background:var(--panel)}
+.befunde .fehler{color:var(--rot)} .befunde .hinweis{color:var(--gelb)}
 .pfl{position:absolute;z-index:3;background:var(--bg);border:1px solid;border-radius:2px;padding:0;text-align:center;font:11px/16px var(--sans);white-space:nowrap;pointer-events:none;box-sizing:border-box}
 .karte2{position:absolute;z-index:1;background:var(--panel);border:1px solid var(--linie2);border-left:4px solid var(--leise);border-radius:3px;padding:6px 9px;cursor:default;overflow:hidden;box-sizing:border-box}
 .karte2:hover{border-color:var(--leise)}
@@ -410,25 +412,6 @@ function wert(ref, sp) {
 }
 
 // --- Seitenleiste --------------------------------------------------------
-function reihenfolge(refs) {
-  // Prozessschritte entlang „Nachfolger“ (Selbstbeziehung des Typs) ordnen, sonst nach Name
-  const menge = new Set(refs), ein = {}, nach = {};
-  for (const k of A.z.kanten) {
-    if (!menge.has(k.von) || !menge.has(k.nach) || typVon(k.von) !== typVon(k.nach) || k.von === k.nach) continue;
-    // Eine Schleife (Kanten-Attribut laut Modell) führt zurück und bestimmt die Reihenfolge nicht
-    if (Object.values(k.felder || {}).some(v => /loop|schleife/i.test(v))) continue;
-    (nach[k.von] ||= []).push(k.nach); ein[k.nach] = (ein[k.nach] || 0) + 1;
-  }
-  const fertig = [], rest = [...refs].sort((a, b) => vergleich(nameVon(a), nameVon(b)));
-  const warte = rest.filter(r => !ein[r]), gesehen = new Set();
-  while (warte.length || fertig.length < rest.length) {
-    const r = warte.length ? warte.shift() : rest.find(x => !gesehen.has(x));
-    if (gesehen.has(r)) continue;
-    gesehen.add(r); fertig.push(r);
-    for (const n of (nach[r] || []).sort((a, b) => vergleich(nameVon(a), nameVon(b)))) if (!gesehen.has(n) && --ein[n] <= 0) warte.push(n);
-  }
-  return fertig;
-}
 function eintrag(ref, text, zahl, klasse, pfeil) {
   const an = A.anker === (ref || null) ? " an" : "";
   return `<div class="eintrag ${klasse || ""}${an}" data-anker="${esc(ref ?? "")}" title="${esc(text)}">` +
@@ -460,7 +443,8 @@ function seite() {
     h += `<div class="abschn" data-abschn="${esc(b.titel)}"><span class="pfeil">${zu ? "▸" : "▾"}</span><span>${esc(b.titel)}</span><span class="zahl">${oben.length}</span></div>`;
     if (zu) return;
     for (const o of oben) {
-      const ki = b.unten === "Prozessschritt" ? reihenfolge(kinder[o] || []) : (kinder[o] || []).sort((x, y) => vergleich(nameVon(x), nameVon(y)));
+      // Schritte kommen vom Server schon in Ablaufreihenfolge (prozesslogik.py)
+      const ki = b.unten === "Prozessschritt" ? (kinder[o] || []) : (kinder[o] || []).slice().sort((x, y) => vergleich(nameVon(x), nameVon(y)));
       const auf = A.offen[o] ?? (A.anker === o || ki.includes(A.anker));
       A.aufJetzt[o] = auf;
       h += eintrag(o, nameVon(o), ki.length || "", "", ki.length ? (auf ? "▾" : "▸") : "");
@@ -993,10 +977,9 @@ function ablaufZeichnen() {
   // Schritte anderer Prozesse rechts in einer Spalte, möglichst auf Höhe ihres Schritts
   const rechts = Math.max(1, ...Object.values(proZeile).map(n => n + 1)) * (W + GX) + 100;
   let frei = -Infinity;
-  for (const f of a.fremd.filter(f => pos[f.an]).sort((x, y) => pos[x.an].y - pos[y.an].y)) {
-    if (pos[f.ref]) continue;
-    const y = Math.max(pos[f.an].y + (H - HF) / 2, frei);
-    pos[f.ref] = {x: rechts, y, w: W, h: HF, fremd: true};
+  for (const f of a.fremd.filter(f => pos[f.an[0]]).sort((x, y) => pos[x.an[0]].y - pos[y.an[0]].y)) {
+    const y = Math.max(pos[f.an[0]].y + (H - HF) / 2, frei);
+    pos[f.id] = {x: rechts, y, w: W, h: HF, fremd: true};
     frei = y + HF + 12;
   }
   const hv = p => p.h;
@@ -1004,22 +987,22 @@ function ablaufZeichnen() {
   const masz = document.createElement("canvas").getContext("2d");
   masz.font = "11px " + getComputedStyle(document.body).fontFamily;
   const schildFuer = text => ({text, w: Math.ceil(masz.measureText(text).width) + 12, h: 18});
-  const art = k => k.schleife || (!pos[k.von].fremd && !pos[k.nach].fremd && pos[k.nach].y <= pos[k.von].y) ? "zurueck"
-                 : pos[k.von].fremd ? "herein" : pos[k.nach].fremd ? "hinaus" : "vor";
+  // Rückführung sagen die Daten (prozesslogik.py), nicht die Lage im Bild
+  const art = k => k.schleife ? "zurueck" : pos[k.von].fremd ? "herein" : pos[k.nach].fremd ? "hinaus" : "vor";
   const SEITEN = {vor: ["unten", "oben"], zurueck: ["links", "links"], herein: ["links", "rechts"], hinaus: ["rechts", "links"]};
   const rang = {vor: 0, herein: 1, hinaus: 1, zurueck: 2};          // Hauptfluss zuerst, Umwege zuletzt
   const kanten = a.kanten.filter(k => pos[k.von] && pos[k.nach]).map((k, i) => {
-    const warte = /Wartezeit/.test(k.uebergang || ""), was = art(k);
+    const was = art(k);
     return {id: String(i), von: k.von, nach: k.nach, vonSeite: SEITEN[was][0], nachSeite: SEITEN[was][1], was,
-            stil: was === "zurueck" ? "schleife" : warte ? "warte" : "normal",
-            schild: was === "zurueck" ? schildFuer("↺ Schleife") : warte ? schildFuer("Wartezeit") : null};
+            stil: was === "zurueck" ? "schleife" : was === "vor" ? "normal" : "material",
+            schild: was === "zurueck" ? schildFuer("↺ Rückführung") : null};
   }).sort((x, y) => rang[x.was] - rang[y.was]);
   const erg = Routing.route({kaesten: Object.entries(pos).map(([id, p]) => ({id, x: p.x, y: p.y, w: p.w, h: p.h})), kanten});
   // alles so verschieben, dass auch Umwege links und oben im Bild liegen
   const dx = 12 - erg.rahmen.x0, dy = 12 - erg.rahmen.y0;
   for (const p of Object.values(pos)) { p.x += dx; p.y += dy; }
   const breite = erg.rahmen.x1 - erg.rahmen.x0 + 24, hoehe = erg.rahmen.y1 - erg.rahmen.y0 + 24;
-  const STIL = {normal: ["#8f877f", "", "spitze"], warte: ["#5aa9e6", 'stroke-dasharray="6 4"', "spitze3"], schleife: ["#c792ea", 'stroke-dasharray="4 4"', "spitze2"]};
+  const STIL = {normal: ["#8f877f", "", "spitze"], material: ["#56b6b0", 'stroke-dasharray="6 4"', "spitze3"], schleife: ["#c792ea", 'stroke-dasharray="4 4"', "spitze2"]};
   const pfeile = kanten.map(k => {
     const [farbe, strich, spitze] = STIL[k.stil];
     return `<polyline points="${erg.wege[k.id].map(([x, y]) => `${x + dx},${y + dy}`).join(" ")}" stroke="${farbe}" stroke-width="1.5" ${strich} fill="none" marker-end="url(#${spitze})"/>`;
@@ -1037,17 +1020,21 @@ function ablaufZeichnen() {
       `<div class="k2e" title="${esc(k.equipment.map(kurz).join(", "))}">${k.equipment.length ? "⚙ " + esc(k.equipment.map(kurz).join(", ")) : "&nbsp;"}</div>` +
       `<div class="k2e" title="${esc(mats.join("\n"))}">${mats.length ? esc(mats.join(" · ")) : "&nbsp;"}</div></div>`;
   };
-  const fremd = [...new Map(a.fremd.map(f => [f.ref, f])).values()].map(f => {
-    const p = pos[f.ref];
-    return `<div class="karte2 fremd" data-oeffne="${esc(f.ref)}" style="left:${p.x}px;top:${p.y}px;width:${W}px;height:${hv(p)}px;padding:5px 9px" title="${esc(f.prozess.join(", "))}">` +
-      `<div class="k2t"><span>${f.richtung === "vor" ? "kommt aus" : "geht weiter in"} ${esc(f.prozess.join(", "))}</span></div><div class="k2n" style="-webkit-line-clamp:1">${esc(nameVon(f.ref))}</div></div>`;
+  // Nachbarprozess über Material: welches Material, aus welchem bzw. in welchen Prozess
+  const fremd = a.fremd.filter(f => pos[f.id]).map(f => {
+    const p = pos[f.id];
+    return `<div class="karte2 fremd" data-oeffne="${esc(f.ref)}" style="left:${p.x}px;top:${p.y}px;width:${W}px;height:${hv(p)}px;padding:5px 9px" title="${esc(f.material)} — ${esc(f.prozess)}">` +
+      `<div class="k2t"><span>${f.richtung === "vor" ? "kommt aus" : "geht in"} ${esc(f.prozess)}</span></div><div class="k2n" style="-webkit-line-clamp:1">${esc(f.material)}</div></div>`;
   }).join("");
+  const fehler = a.befunde.filter(b => b.art === "fehler").length;
   el.innerHTML = `<div class="leiste2"><span>${a.knoten.length} Schritte</span>` +
     Object.entries({"Fertigungsschritt": "var(--leise)", ...TYPFARBE}).map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join("") +
-    `<span style="color:#5aa9e6">- - Wartezeit</span><span style="color:#c792ea">- - Schleife</span>` +
+    `<span style="color:#56b6b0">- - Material aus / in anderen Prozess</span><span style="color:#c792ea">- - ↺ Rückführung</span>` +
+    (a.befunde.length ? `<span style="color:${fehler ? "var(--rot)" : "var(--gelb)"}" title="${esc(a.befunde.map(b => (b.art === "fehler" ? "Fehler: " : "Hinweis: ") + b.text).join("\n"))}">⚠ ${a.befunde.length} ${a.befunde.length === 1 ? "Befund" : "Befunde"}</span>` : "") +
     `<button class="k" id="ab-bearb" style="margin-left:auto">Ablauf bearbeiten</button></div>` +
+    (a.befunde.length ? `<div class="befunde">${a.befunde.map(b => `<div class="${b.art}">${b.art === "fehler" ? "Fehler" : "Hinweis"}: ${esc(b.text)}</div>`).join("")}</div>` : "") +
     (a.knoten.length ? `<div class="ablauf" style="width:${breite}px;height:${hoehe}px"><svg width="${breite}" height="${hoehe}">` +
-      `<defs>${[["spitze", "#8f877f"], ["spitze2", "#c792ea"], ["spitze3", "#5aa9e6"]].map(([id, f]) =>
+      `<defs>${[["spitze", "#8f877f"], ["spitze2", "#c792ea"], ["spitze3", "#56b6b0"]].map(([id, f]) =>
         `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${f}"/></marker>`).join("")}</defs>${pfeile}</svg>` +
       a.knoten.map(karte).join("") + fremd + schilder.join("") + `</div>` : `<div class="leerhinweis">Dieser Prozess hat noch keine Schritte.<br><br>„Ablauf bearbeiten“ legt sie als Liste an.</div>`);
   $("#ab-bearb").onclick = ablaufDialog;
@@ -1057,18 +1044,17 @@ $("#tafel").addEventListener("click", ev => {
 });
 function ablaufDialog() {
   const prozess = A.anker, typen_ = felderVon("Prozessschritt").find(f => f.name === "ProcessstepType")?.optionen || [];
-  const ueb = (A.M?.kantenfelder?.["führt zu Nachfolger (0:n)"] || []).find(f => f.name === "TransitionType")?.optionen || ["Normal"];
   const SP = [["name", "Schritt", "2fr"], ["id", "ID", "0.8fr"], ["typ", "Schritttyp", "1.2fr"], ["equipment", "Equipment", "1.5fr"],
-              ["input", "Input", "1.5fr"], ["output", "Output", "1.2fr"], ["nachfolger", "Nachfolger", "1.5fr"], ["uebergang", "Übergang", "1.1fr"]];
+              ["input", "Input", "1.5fr"], ["output", "Output", "1.2fr"], ["nachfolger", "weitere Nachfolger", "1.6fr"]];
   let zeilen = (A.ablauf?.zeilen || []).map(z => ({...z}));
   if (!zeilen.length) zeilen.push({});
   const s = dialog(`<h3>Ablauf: ${esc(nameVon(prozess))}</h3>
-    <div style="font-size:12px;color:var(--gedimmt);margin-bottom:10px">Eine Zeile je Schritt, in Reihenfolge. Mehrere Equipments oder Materialien mit „;“ trennen.
-      Die <b>nächste Zeile</b> ist immer Nachfolger (ihr Übergang in der Spalte „Übergang“). Unter <b>Nachfolger</b> nur zusätzliche, auch Schritte anderer Prozesse, je mit Übergang in [ ], z. B. „Module einsetzen [Wartezeit / Haltezeit]“; „–“ = nicht zur nächsten Zeile weiter (parallele Zweige).
-      Fehlende Equipments und Materialien werden angelegt.</div>
+    <div style="font-size:12px;color:var(--gedimmt);margin-bottom:10px">Eine Zeile je Schritt dieses Prozesses, in Reihenfolge; die <b>nächste Zeile ist Nachfolger</b>.
+      Unter <b>weitere Nachfolger</b> nur Schritte aus dieser Liste, mit „;“ getrennt; „–“ = nicht zur nächsten Zeile weiter (parallele Zweige); „zurück: Name“ = Rückführung zu einer früheren Zeile.
+      Andere Prozesse hängen über Material zusammen: Output hier, Input dort. Mehrere Equipments oder Materialien mit „;“ trennen; fehlende werden angelegt.</div>
     <div class="raster" id="ab-raster"></div>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="k" id="ab-plus">＋ Zeile</button><button class="k" id="ab-excel">Aus Excel einfügen …</button></div>
-    <div id="ab-paste" hidden style="margin-top:8px"><textarea id="ab-text" placeholder="Zeilen aus Excel oder Sheets, Spalten wie oben (Schritt, ID, Schritttyp, Equipment, Input, Output, Nachfolger, Übergang); eine Kopfzeile wird erkannt"></textarea>
+    <div id="ab-paste" hidden style="margin-top:8px"><textarea id="ab-text" placeholder="Zeilen aus Excel oder Sheets, Spalten wie oben (Schritt, ID, Schritttyp, Equipment, Input, Output, weitere Nachfolger); eine Kopfzeile wird erkannt"></textarea>
       <button class="k" id="ab-text-ok" style="margin-top:6px">Zeilen übernehmen (ersetzt die Liste)</button></div>
     <div id="ab-erg"></div>
     <datalist id="dl-eq">${A.z.knoten.filter(k => k.typ === "Equipment").map(k => `<option value="${esc(k.name)}">`).join("")}</datalist>
@@ -1084,7 +1070,6 @@ function ablaufDialog() {
     r.innerHTML = `<span></span>` + SP.map(x => `<span class="kopf2">${x[1]}</span>`).join("") + `<span></span>` +
       zeilen.map((z, i) => `<span style="font:11px var(--mono);color:var(--leise)">${i + 1}</span>` + SP.map(([k]) =>
         k === "typ" ? `<select data-i="${i}" data-k="typ"><option value=""></option>${typen_.map(o => `<option${o === z.typ ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`
-        : k === "uebergang" ? `<select data-i="${i}" data-k="uebergang"><option value=""></option>${ueb.map(o => `<option${o === z.uebergang ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`
         : `<input data-i="${i}" data-k="${k}" value="${esc(z[k] || "")}"${dl[k] ? ` list="${dl[k]}"` : ""} autocomplete="off">`).join("") +
         `<span style="white-space:nowrap"><button data-hoch="${i}" title="nach oben">↑</button><button data-runter="${i}" title="nach unten">↓</button><button data-weg="${i}" title="Zeile entfernen">✕</button></span>`).join("");
     r.querySelectorAll("[data-k]").forEach(x => x.oninput = x.onchange = () => { zeilen[+x.dataset.i][x.dataset.k] = x.value; leer(); });

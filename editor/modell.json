@@ -899,10 +899,9 @@
               "title": "Übergang",
               "enum": [
                 "Normal",
-                "Wartezeit / Haltezeit",
-                "Schleife (Rückführung)"
+                "Rückführung"
               ],
-              "description": "Art des Übergangs zum Nachfolger. Eine Schleife führt zurück und zählt nicht für die Reihenfolge."
+              "description": "Rückführung: der Pfeil führt zu einem früheren Schritt zurück (Schleife) und zählt nicht für Reihenfolge, Start und Ende. Nachfolger gibt es nur im selben Prozess; Prozesse hängen über Material zusammen. Warten ist ein Schritt vom Typ Lagerung."
             }
           }
         }

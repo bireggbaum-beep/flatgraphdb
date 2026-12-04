@@ -26,7 +26,7 @@
     "output": "erzeugt Output",
     "folge": "führt zu Nachfolger (0:n)",
     "folge_nicht": [
-      "Schleife (Rückführung)"
+      "Rückführung"
     ],
     "produkt": {
       "feld": "MaterialType",
@@ -43,7 +43,7 @@
       ]
     }
   },
-  "fluss_hinweis": "Herkunft und Verwendung eines Materials laufen über Input/Output der Schritte und über den Ablauf (Vorgänger/Nachfolger, ohne Schleifen). Produkt: Material mit einem dieser Typen, das nirgends mehr eingeht. Blatt: Material, das von keinem Schritt erzeugt werden muss (Rohstoff, Zukaufteil); jedes andere Material ohne erzeugenden Schritt ist eine Lücke.",
+  "fluss_hinweis": "Regeln des Prozessmodells: editor/prozesslogik.py. Produkt: Material mit einem dieser Typen, das nirgends mehr eingeht. Blatt: Material, das von keinem Schritt erzeugt werden muss (Rohstoff, Zukaufteil); jedes andere Material ohne erzeugenden Schritt ist eine Lücke.",
   "beschriftung": {
     "benötigt Input": {
       "aus": "Input-{typ}",

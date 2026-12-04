@@ -20,10 +20,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from editor import Editor, Modell, HIER  # noqa: E402
 
 # Übergang zum Nachfolger (am Pfeil) und Schritttyp (am Schritt)
-STD, WARTE, LOOP = "Normal", "Wartezeit / Haltezeit", "Schleife (Rückführung)"
+# Am Pfeil nur normal oder Rückführung; Warten ist ein Schritt vom Typ Lagerung (prozesslogik.py, Regel 4)
+STD, LOOP = "Normal", "Rückführung"
 PRUEF, LAGER, FREI = "Prüfung / IPC (Gate)", "Lagerung / Wartezeit", "Freigabe"
 SCHRITTTYP = {"s_visk": PRUEF, "s_ipc": PRUEF, "s_kuehl": LAGER, "s_sicht": PRUEF, "s_mess": PRUEF, "s_stab": LAGER,
-              "s_frei": FREI, "x_aoi": PRUEF, "x_kal": PRUEF, "x_fp": PRUEF, "x_lag": LAGER, "x_fre": FREI}
+              "s_frei": FREI, "x_aoi": PRUEF, "x_kal": PRUEF, "x_fp": PRUEF, "x_lag": LAGER, "x_frei_o2": FREI, "x_fre": FREI}
 
 
 def bauen(ed):
@@ -119,11 +120,13 @@ def bauen(ed):
         v(sw, "unterstützt", s_)
     for s_, m_ in [("s_ag", "hvac8"), ("s_trag", "hvac8"), ("s_trcarb", "hvac8"), ("s_disp", "hvac7"), ("s_vak", "stickstoff"), ("s_ansatz", "reinstw"), ("s_lam", "hvac7")]:
         v(s_, "verwendet", m_)
-    folge = [("s_waege", "s_ansatz", STD), ("s_ansatz", "s_visk", STD), ("s_visk", "s_kuehl", STD), ("s_kuehl", "s_disp", WARTE),
+    # Nachfolger nur innerhalb eines Prozesses; zwischen den Prozessen läuft es über Material
+    # (Reagenzlösung, Folie mit Reagenz, verpackte Dose)
+    folge = [("s_waege", "s_ansatz", STD), ("s_ansatz", "s_visk", STD), ("s_visk", "s_kuehl", STD),
              ("s_ag", "s_trag", STD), ("s_trag", "s_carb", STD), ("s_carb", "s_trcarb", STD), ("s_trcarb", "s_ipc", STD),
-             ("s_ipc", "s_disp", STD), ("s_ipc", "s_ag", LOOP), ("s_disp", "s_vak", STD), ("s_vak", "s_lam", STD),
-             ("s_lam", "s_schn", STD), ("s_schn", "s_kon", STD), ("s_kon", "s_sicht", STD), ("s_sicht", "s_mess", STD),
-             ("s_mess", "s_stab", STD), ("s_stab", "s_frei", WARTE)]
+             ("s_ipc", "s_disp", STD), ("s_ipc", "s_ag", LOOP), ("s_disp", "s_vak", STD),
+             ("s_lam", "s_schn", STD), ("s_schn", "s_kon", STD), ("s_sicht", "s_mess", STD),
+             ("s_mess", "s_stab", STD), ("s_stab", "s_frei", STD)]
     for a, b, t in folge:
         v(a, "führt zu Nachfolger (0:n)", b, TransitionType=t)
 
@@ -257,10 +260,11 @@ def o2_analysator(O, o, v):
         v(k, "steht in", raum)
     for k, n, i, pl in [("p_pool", "Basislösung (Pool) ansetzen", "PR-210", "plc"), ("p_lo2", "Sensorlösung O2 herstellen", "PR-211", "plc"),
                         ("p_lglu", "Enzymlösung Glukose herstellen", "PR-212", "plc"), ("p_o2", "O2-Sensor Herstellung", "PR-220", "pl_o2"),
-                        ("p_kal", "O2-Kalibrierung", "PR-221", "pl_kal"), ("p_glu", "Glukose-Sensor Herstellung", "PR-230", "pl_glu"),
+                        ("p_glu", "Glukose-Sensor Herstellung", "PR-230", "pl_glu"),
                         ("p_end", "Endmontage Analysator", "PR-240", "pl_end")]:
         o(k, "Prozess", n, ProcessID=i)
         v(pl, "führt aus", k)
+    v("pl_kal", "führt aus", "p_o2")          # ein Prozess darf über mehrere Plants laufen
     W = "Work in Progress (WIP) / Intermediate Product"
     for k, n, i, t in [("o_enz", "Oxidase-Rohstoff", "MAT-101", "Raw Material"), ("o_salz", "Puffersalz", "MAT-102", "Raw Material"),
                        ("o_poly", "Polymer-Matrix", "MAT-103", "Raw Material"), ("o_lumi", "Luminophor O2", "MAT-104", "Raw Material"),
@@ -285,9 +289,11 @@ def o2_analysator(O, o, v):
           ("x_spot", "O2-Spot dispensieren", "p_o2", "e_cdu", ["o_lo2"], []),
           ("x_tro", "Trocknung bei RT", "p_o2", None, [], []),
           ("x_aoi", "Optische Kontrolle", "p_o2", "e_vis", [], []),
-          ("x_dicht", "Dichtung montieren", "p_o2", None, ["o_dicht"], ["o_o2"]),
+          ("x_dicht", "Dichtung montieren", "p_o2", None, ["o_dicht"], []),
+          # Kalibrierung gehört zum O2-Prozess, läuft aber an einer eigenen Plant (Kalibrierstand)
+          ("x_kal", "Probe kalibrieren", "p_o2", "e_kal", [], []),
           ("x_lag", "Lagerung O2-Los", "p_o2", None, [], []),
-          ("x_kal", "Probe kalibrieren", "p_kal", "e_kal", ["o_o2"], []),
+          ("x_frei_o2", "Freigabe O2-Los", "p_o2", None, [], ["o_o2"]),
           ("x_gd", "Enzym dispensieren Glukose-Sensor", "p_glu", "e_gd", ["o_lglu", "o_traeg"], ["o_glu"]),
           ("x_mon", "Module einsetzen", "p_end", "e_mp", ["o_o2", "o_glu", "o_elek", "o_geh", "o_schr"], []),
           ("x_fp", "Funktionsprüfung", "p_end", "e_fp", [], []),
@@ -301,10 +307,12 @@ def o2_analysator(O, o, v):
             v(k, "benötigt Input", m_)
         for m_ in outs:
             v(k, "erzeugt Output", m_)
-    for a, b, t in [("x_pw", "x_pm", STD), ("x_pm", "x_lo2", WARTE), ("x_pm", "x_lglu", WARTE), ("x_lo2", "x_spot", WARTE),
-                    ("x_las", "x_ent", STD), ("x_ent", "x_spot", STD), ("x_spot", "x_tro", STD), ("x_tro", "x_aoi", WARTE),
+    # Nach der Dichtung zwei Pfade: Probe kalibrieren und Los lagern; freigegeben wird mit
+    # Kalibrierwerten. Erst die Freigabe erzeugt den O2-Sensor, den die Montage braucht.
+    for a, b, t in [("x_pw", "x_pm", STD),
+                    ("x_las", "x_ent", STD), ("x_ent", "x_spot", STD), ("x_spot", "x_tro", STD), ("x_tro", "x_aoi", STD),
                     ("x_aoi", "x_dicht", STD), ("x_dicht", "x_kal", STD), ("x_dicht", "x_lag", STD),
-                    ("x_kal", "x_mon", STD), ("x_lag", "x_mon", WARTE), ("x_lglu", "x_gd", WARTE), ("x_gd", "x_mon", WARTE),
+                    ("x_kal", "x_frei_o2", STD), ("x_lag", "x_frei_o2", STD),
                     ("x_mon", "x_fp", STD), ("x_fp", "x_fre", STD)]:
         v(a, "führt zu Nachfolger (0:n)", b, TransitionType=t)
     for i, (k, n, s_, kl, soll, ber, ein_, reg, ue) in enumerate([

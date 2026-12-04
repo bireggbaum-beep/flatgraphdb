@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.join(os.getcwd(), "tests"))
 from flatgraph_laden import lade                                        # noqa: E402
 
 sys.modules["flatgraph"] = lade()
+sys.path.insert(0, os.path.join(os.getcwd(), "editor"))    # die Engine prozesslogik.py, auch für Kopien
 pfad = os.environ.get("EDITOR_DATEI", "editor/editor.py")
 spec = importlib.util.spec_from_file_location("editor_pruefling", pfad)
 ed_mod = importlib.util.module_from_spec(spec)
@@ -185,10 +186,10 @@ check("Modell: „Steht in“ wird als „steht in“ gespeichert und angezeigt"
 s1, _ = e.knoten_anlegen("Prozessschritt", "Waschen")
 s2, _ = e.knoten_anlegen("Prozessschritt", "Trocknen")
 NACH = "führt zu Nachfolger (0:n)"
-e.kante_anlegen(s1, s2, NACH, felder={"TransitionType": "Wartezeit / Haltezeit"})
+e.kante_anlegen(s1, s2, NACH, felder={"TransitionType": "Normal"})
 kk = next(k for k in e.zustand()["kanten"] if k["art"] == NACH)
 check("Kanten-Attribut: Art mit Klammern wird original angezeigt, Attribut gespeichert",
-      kk["felder"] == {"TransitionType": "Wartezeit / Haltezeit"}, str(kk))
+      kk["felder"] == {"TransitionType": "Normal"}, str(kk))
 dk, _ = e.knoten_anlegen("Dokument", "Spez")
 try:
     e.kante_anlegen(dk, eq, "gehört zu", felder={"TransitionType": "Normal"})
@@ -203,11 +204,11 @@ try:
     check("Kanten-Attribut: Wert ausserhalb der Auswahl wird abgelehnt", False)
 except Fehler:
     check("Kanten-Attribut: Wert ausserhalb der Auswahl wird abgelehnt", True)
-e.kante_aendern(kk["id"], {"TransitionType": "Schleife (Rückführung)"})
+e.kante_aendern(kk["id"], {"TransitionType": "Rückführung"})
 k2 = [k for k in e.zustand()["kanten"] if k["art"] == NACH]
 check("Kanten-Attribut ändern: gleiche Enden, neuer Wert, genau eine Kante",
       len(k2) == 1 and (k2[0]["von"], k2[0]["nach"]) == (s1, s2)
-      and k2[0]["felder"] == {"TransitionType": "Schleife (Rückführung)"})
+      and k2[0]["felder"] == {"TransitionType": "Rückführung"})
 
 pl2, _ = e.knoten_anlegen("Equipment", "Zweites Gerät")
 e.einhaengen(r1, pl2, "steht in")
@@ -535,9 +536,6 @@ ohne_modell.schliessen()
 rg = e.reichweite([O["p_elek"]], modus="regel", tiefe=2, typen=["Parameter"])[O["p_elek"]]
 check("Regelwerk: Parameter des Prozesses sind genau die 13 (Schritt definiert Parameter)",
       sorted(namen[x] for x in rg) == erwartet, f"{len(rg)}")
-frei = e.reichweite([O["p_elek"]], "beide", 3)[O["p_elek"]]
-check("Regelwerk: frei über alle Beziehungen wären es mehr Parameter (Streuung über Ablauf und Equipment)",
-      len([x for x in frei if typ[x] == "Parameter"]) > 13, str(len([x for x in frei if typ[x] == "Parameter"])))
 check("Regelwerk: Equipment, das einen Parameter überwacht (1 Schritt)",
       set(e.reichweite([O["a_tag"]], modus="regel", tiefe=1, typen=["Equipment"])[O["a_tag"]]) == {O["tr01"]})
 check("Regelwerk: Equipment der Plant Montage (1 Schritt: Equipment ist Teil von Plant)",
@@ -617,8 +615,6 @@ check("Herkunft: über die Vorgänger gehören Kalibrierung, Lagerung und Funkti
 ht = e.fluss(O["m_dev"])
 check("Herkunft: erzeugt ein Vorgänger ein Material, liegt es eine Stufe tiefer (lose Streifen unter der Dose, nicht daneben)",
       (ht[O["m_pack"]], ht[O["m_strip"]]) == (1, 2), str((ht.get(O["m_pack"]), ht.get(O["m_strip"]))))
-check("Herkunft: eine Schleife im Ablauf führt nicht zurück (IPC gehört nicht zur Herkunft der Ag-Folie)",
-      O["s_ipc"] not in e.fluss(O["m_foag"]))
 vw = e.fluss_bereich(O["o_pool"], "verwendung")
 check("Verwendung: der Pool geht in beide Lösungen, beide Sensoren und den Analysator — nicht in den Teststreifen",
       set(vw["Material"]) == {O[k] for k in ("o_lo2", "o_lglu", "o_o2", "o_glu", "o_bga")}, str([namen[x] for x in vw["Material"]]))
@@ -707,15 +703,16 @@ ab = e.ablauf(O["p_o2"])
 check("Ablauf: Reihenfolge entlang der Pfeile, Start und Ende erkannt",
       [k["name"] for k in ab["knoten"]][:3] == ["DMC Code auf BG Oberteil lasern", "BG Oberteil entladen", "O2-Spot dispensieren"]
       and ab["knoten"][0]["start"] and ab["knoten"][-1]["ende"] and not any(k["start"] for k in ab["knoten"][1:]))
-check("Ablauf: Vorgänger und Nachfolger aus anderen Prozessen (Sensorlösung davor, Kalibrierung und Montage danach)",
-      sorted((f["richtung"], f["prozess"][0]) for f in ab["fremd"]) == [("nach", "Endmontage Analysator"), ("nach", "O2-Kalibrierung"), ("vor", "Sensorlösung O2 herstellen")])
+check("Ablauf: Nachbarprozesse über Material — Sensorlösung kommt herein, der O2-Sensor geht in die Montage",
+      sorted((f["richtung"], f["material"], f["prozess"]) for f in ab["fremd"])
+      == [("nach", "O2-Sensor", "Endmontage Analysator"), ("vor", "Sensorlösung O2", "Sensorlösung O2 herstellen")], str(ab["fremd"]))
 ae = e.ablauf(O["p_elek"])
 check("Ablauf: die Schleife zählt nicht für die Reihenfolge (Siebdruck Ag bleibt Start)",
       ae["knoten"][0]["ref"] == O["s_ag"] and ae["knoten"][0]["start"])
 rl = e.ablauf_speichern(O["p_elek"], ae["zeilen"], probe=False)
-check("Ablauf: die Liste unverändert zurückgeschrieben ändert nichts, auch nicht Schleife und Übergang in den nächsten Prozess",
+check("Ablauf: die Liste unverändert zurückgeschrieben ändert nichts, auch nicht die Rückführung",
       (rl["neu"], rl["geaendert"], rl["fehler"], rl["gleich"], rl["warnungen"]) == ([], [], [], 7, [])
-      and (O["s_ag"], "Schleife (Rückführung)") in e._nachfolger(O["s_ipc"]) and (O["s_lam"], "Normal") in e._nachfolger(O["s_vak"]), str(rl))
+      and (O["s_ag"], "Rückführung") in e._nachfolger(O["s_ipc"]) and e._nachfolger(O["s_vak"]) == [], str(rl))
 z2 = [dict(z) for z in ab["zeilen"]]
 z2.insert(2, {"name": "Plasmabehandlung", "typ": "Fertigungsschritt", "equipment": "Plasmagerät PG-1", "input": "", "output": "", "nachfolger": "", "uebergang": ""})
 pr2 = e.ablauf_speichern(O["p_o2"], z2, probe=True)
@@ -737,18 +734,18 @@ check("Ablauf: die nächste Zeile ist immer Nachfolger, auch wenn die Zeile zus�
       p4["warnungen"] == [] and "Endkontrolle O2" in p4["neu"], str(p4))
 e.ablauf_speichern(O["p_o2"], z4, probe=False)
 ek = next(k["ref"] for k in e.zustand()["knoten"] if k["name"] == "Endkontrolle O2")
-check("Ablauf: eingefügt hängt die Zeile in der Kette, die zusätzlichen Nachfolger bleiben (Kalibrierung)",
-      nf(O["x_dicht"]) == sorted(["Endkontrolle O2", "Probe kalibrieren"]) and nf(ek) == ["Lagerung O2-Los"], str((nf(O["x_dicht"]), nf(ek))))
+check("Ablauf: eingefügt hängt die Zeile in der Kette, der zusätzliche Nachfolger bleibt (Lagerung)",
+      nf(O["x_dicht"]) == ["Endkontrolle O2", "Lagerung O2-Los"] and nf(ek) == ["Probe kalibrieren"], str((nf(O["x_dicht"]), nf(ek))))
 z5 = [dict(z) for z in e.ablauf(O["p_o2"])["zeilen"]] + [{"name": "Versand O2-Los"}]
 e.ablauf_speichern(O["p_o2"], z5, probe=False)
-check("Ablauf: am Ende angefügt folgt die Zeile auf die letzte, deren Übergang in den nächsten Prozess bleibt",
-      sorted(nf(O["x_lag"])) == sorted(["Module einsetzen", "Versand O2-Los"]), str(nf(O["x_lag"])))
+check("Ablauf: am Ende angefügt folgt die Zeile auf die letzte (Freigabe)",
+      nf(O["x_frei_o2"]) == ["Versand O2-Los"], str(nf(O["x_frei_o2"])))
 z6 = [dict(z) for z in e.ablauf(O["p_o2"])["zeilen"]]
 i6 = next(i for i, z in enumerate(z6) if z["name"] == "Optische Kontrolle")
 z6[i6]["nachfolger"] = "–"
 w6 = e.ablauf_speichern(O["p_o2"], z6, probe=True)["warnungen"]
 check("Ablauf: „–“ heisst nicht zur nächsten Zeile weiter; die Zeile danach wird dann als zweiter Start gemeldet",
-      any(z6[i6 + 1]["name"] in w and "zweiter Start" in w for w in w6), str(w6))
+      any(z6[i6 + 1]["name"] in w and "Starts" in w for w in w6), str(w6))
 # Parallele Zweige in einem Prozess: A → B und C, beide → D
 pr_r, _ = e.knoten_anlegen("Prozess", "Rautenprozess", {"ProcessID": "PR-990"})
 e.ablauf_speichern(pr_r, [{"name": "Raute A", "nachfolger": "Raute C"}, {"name": "Raute B", "nachfolger": "–; Raute D"},
@@ -764,7 +761,14 @@ check("Ablauf: parallele Zweige — „–“ trennt B von der nächsten Zeile C
 # aufräumen: die beiden Testschritte löschen, die Kette Dichtung → Lagerung aus der Liste wiederherstellen
 for _n in ("Endkontrolle O2", "Versand O2-Los"):
     e.knoten_loeschen(next(k["ref"] for k in e.zustand()["knoten"] if k["name"] == _n))
-e.ablauf_speichern(O["p_o2"], e.ablauf(O["p_o2"])["zeilen"], probe=False)
+z8 = [dict(z) for z in e.ablauf(O["p_o2"])["zeilen"]]
+z8.sort(key=lambda z: z["id"])                       # wieder die ursprüngliche Folge nach ID
+for z in z8:
+    z["nachfolger"] = {"Dichtung montieren": "Lagerung O2-Los", "Probe kalibrieren": "–; Freigabe O2-Los"}.get(z["name"], "")
+e.ablauf_speichern(O["p_o2"], z8, probe=False)
+check("Baum: die Schritte eines Prozesses stehen links in derselben Reihenfolge wie im Ablaufbild",
+      e.baum("Prozess", "Prozessschritt")["kinder"][O["p_o2"]] == [k["ref"] for k in e.ablauf(O["p_o2"])["knoten"]])
+check("Ablauf: nach dem Aufräumen wieder ein Start, keine Befunde", e.ablauf(O["p_o2"])["befunde"] == [], e.ablauf(O["p_o2"])["befunde"])
 z3 = [z for z in e.ablauf(O["p_o2"])["zeilen"] if z["name"] != "Plasmabehandlung"]
 ue3 = e.ablauf_speichern(O["p_o2"], z3, probe=False)
 check("Ablauf: eine gestrichene Zeile wird gemeldet, der Schritt bleibt, die Kette schliesst sich wieder",
@@ -781,16 +785,32 @@ check("Ablauf: unbekannter Nachfolger oder doppelte Zeile -> Fehler mit Zeile, n
 ua, _ = e.knoten_anlegen("Prozessschritt", "Alt Prüfen")
 ub, _ = e.knoten_anlegen("Prozessschritt", "Alt Weiter")
 uc, _ = e.knoten_anlegen("Prozessschritt", "Alt Zurück")
+ud, _ = e.knoten_anlegen("Prozessschritt", "Alt Danach")
 e.db.create_edge(ua, ub, e._art_b(NACH), meta={"ProcessstepType": "Gate / In-Process Control (IPC)"})
 e.db.create_edge(ub, uc, e._art_b(NACH), meta={"ProcessstepType": "Wartezeit / Haltezeit"})
 e.db.create_edge(uc, ua, e._art_b(NACH), meta={"ProcessstepType": "Schleifen-Knoten (Loop)"})
-n_um = e.schritttyp_umstellen()
-uk = {(k["von"], k["nach"]): k["felder"] for k in e.zustand()["kanten"] if k["von"] in (ua, ub, uc)}
-check("Umstellung: Gate am Pfeil wird Schritttyp des Schritts davor, der Pfeil behält nur den Übergang",
-      n_um == 3 and e.db.get_node(ua)["ProcessstepType"] == "Prüfung / IPC (Gate)" and not e.db.get_node(ub).get("ProcessstepType")
-      and uk == {(ua, ub): {"TransitionType": "Normal"}, (ub, uc): {"TransitionType": "Wartezeit / Haltezeit"},
-                 (uc, ua): {"TransitionType": "Schleife (Rückführung)"}}, str((n_um, uk)))
-check("Umstellung: ein zweiter Lauf ändert nichts", e.schritttyp_umstellen() == 0)
+e.db.create_edge(uc, ud, e._art_b(NACH), meta={"TransitionType": "Wartezeit / Haltezeit"})
+e.db.create_edge(ud, ub, e._art_b(NACH), meta={"TransitionType": "Schleife (Rückführung)"})
+n_um = e.prozessmodell_umstellen()
+uk = {(k["von"], k["nach"]): k["felder"] for k in e.zustand()["kanten"] if k["von"] in (ua, ub, uc, ud)}
+check("Umstellung: Gate wird Schritttyp, Wartezeit am Pfeil wird normal, Schleife wird Rückführung",
+      n_um == 5 and e.db.get_node(ua)["ProcessstepType"] == "Prüfung / IPC (Gate)" and not e.db.get_node(ub).get("ProcessstepType")
+      and uk == {(ua, ub): {"TransitionType": "Normal"}, (ub, uc): {"TransitionType": "Normal"}, (uc, ua): {"TransitionType": "Rückführung"},
+                 (uc, ud): {"TransitionType": "Normal"}, (ud, ub): {"TransitionType": "Rückführung"}}, str((n_um, uk)))
+check("Umstellung: ein zweiter Lauf ändert nichts", e.prozessmodell_umstellen() == 0)
+
+try:
+    e.verknuepfe(O["x_lag"], O["x_mon"], NACH, "aus", {"TransitionType": "Normal"})
+    check("Regel 2: ein Nachfolger in einem anderen Prozess wird abgelehnt", False)
+except Fehler as f:
+    check("Regel 2: ein Nachfolger in einem anderen Prozess wird abgelehnt, mit Hinweis auf Material", "Material" in str(f), str(f))
+e.db.create_edge(O["x_lag"], O["x_mon"], e._art_b(NACH), meta={"TransitionType": "Normal"})   # Altbestand, an der Prüfung vorbei
+check("Regel 5: ein vorhandener Pfeil in einen anderen Prozess ist ein Befund im Ablauf, kein Nachfolger",
+      any("verbindet zwei Prozesse" in b["text"] for b in e.ablauf(O["p_o2"])["befunde"])
+      and O["x_mon"] not in [k["ref"] for k in e.ablauf(O["p_o2"])["knoten"]])
+lose, _ = e.knoten_anlegen("Prozessschritt", "Schritt ohne Prozess")
+check("Regel 1: ein Schritt ohne Prozess trägt einen Befund (rotes !)",
+      next(k for k in e.zustand()["knoten"] if k["ref"] == lose)["luecken"] == ["gehört zu keinem Prozess"])
 
 sa, _ = e.knoten_anlegen("Prozessschritt", "Testschritt A")
 sb, _ = e.knoten_anlegen("Prozessschritt", "Testschritt B")

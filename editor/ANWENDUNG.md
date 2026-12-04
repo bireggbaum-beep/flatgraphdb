@@ -79,40 +79,68 @@ wo die Materialnummer wechselt; ein reiner Zustandswechsel (kalibriert, frei)
 bleibt dasselbe Material. Ein Material, das kein Schritt erzeugt und das weder
 Rohstoff noch Zukaufteil ist, trägt ein rotes **!** – dort bricht die Herkunft ab.
 
+## Prozessmodell: sechs Regeln
+
+Damit ein Ablauf von Hand schnell erfasst und trotzdem eindeutig ausgewertet
+wird, gilt (umgesetzt an einer Stelle: `editor/prozesslogik.py`):
+
+1. Ein Schritt gehört zu **genau einem** Prozess.
+2. „Führt zu Nachfolger“ gibt es **nur innerhalb eines Prozesses**; Verzweigen
+   und Zusammenführen sind erlaubt.
+3. Prozesse hängen **nur über Material** zusammen: Output des einen ist Input
+   des anderen.
+4. Was ein Schritt ist, sagt der **Schritttyp** (Fertigung, Prüfung/IPC,
+   Lagerung, Freigabe). Warten ist ein Schritt vom Typ Lagerung. Am Pfeil gibt
+   es nur **Rückführung** ja oder nein.
+5. Was dagegen verstösst, ist ein **Befund**, keine stille Annahme: Pfeil in
+   einen anderen Prozess, Kreis ohne Rückführung, Schritt ohne oder in
+   mehreren Prozessen. Hinweise: mehrere Starts, Rückführung ohne Kreis,
+   Schritt ohne jede Verbindung.
+6. **Herkunft und Verwendung** laufen nur über Material; zu einem beteiligten
+   Prozess gehören alle seine Schritte. Die Stufe zählt Prozesse.
+
+Beispiel O2-Sensor: Die Kalibrierung ist ein Schritt im O2-Prozess (am
+Kalibrierplatz ausgeführt). Nach der Dichtung laufen Kalibrierung und Lagerung
+parallel, die Freigabe erzeugt den O2-Sensor, und die Endmontage nimmt ihn als
+Input — so wartet sie auf die Freigabe, ohne Pfeil zwischen den Prozessen.
+
 ## Ablauf eines Prozesses
 
 Ist ein Prozess der Bereich und sind Prozessschritte die Zeilen, schaltet
 **Tabelle | Ablauf** auf ein Bild von oben nach unten um:
 
 - Jede Karte ist ein Schritt mit **Schritttyp** (Farbe links: grau Fertigung,
-  gelb Prüfung/IPC, blau Lagerung/Wartezeit, grün Freigabe), Equipment, Input
-  (⇢) und Output (⇠). **Start** und **Ende** sind markiert.
+  gelb Prüfung/IPC, blau Lagerung, grün Freigabe), Equipment, Input (⇢) und
+  Output (⇠). **Start** und **Ende** sind markiert.
 - Pfeile nur senkrecht und waagrecht, immer zwischen den Karten: durchgezogen
-  normal, blau gestrichelt mit Schild **Wartezeit**, violett links herum
-  **↺ Schleife** (Rückführung, zählt nicht für die Reihenfolge).
-- Rechts daneben, gestrichelt: woher ein Schritt aus einem **anderen Prozess**
-  kommt und wohin er weitergeht (Sensorlösung aus dem Chemlab, Kalibrierung,
-  Montage). Klick öffnet den Schritt.
+  der Ablauf, violett links herum **↺ Rückführung**.
+- Rechts daneben, türkis gestrichelt: welches **Material aus einem anderen
+  Prozess** hereinkommt und welches hinausgeht. Klick öffnet den Prozess.
+- **Befunde** stehen über dem Bild (rot Fehler, gelb Hinweise). Am einzelnen
+  Schritt zeigt ein rotes **!** einen Schritt ohne oder in mehreren Prozessen.
 
 **Ablauf bearbeiten** öffnet den Ablauf als Liste, eine Zeile je Schritt in
-Reihenfolge: Schritt, ID, Schritttyp, Equipment, Input, Output, Nachfolger,
-Übergang. Mehrere Einträge mit „;“ trennen.
+Reihenfolge: Schritt, ID, Schritttyp, Equipment, Input, Output, weitere
+Nachfolger. Mehrere Einträge mit „;“ trennen.
 
-- Die **nächste Zeile ist immer Nachfolger**; ihr Übergang steht in der Spalte
-  „Übergang“. Eine angefügte oder eingefügte Zeile hängt sich so von selbst in
-  die Kette.
-- **Nachfolger** nennt nur **zusätzliche**, auch Schritte anderer Prozesse, je
-  mit Übergang in [ ], z. B. `Probe kalibrieren` oder
-  `Module einsetzen [Wartezeit / Haltezeit]`. **„–“** heisst: nicht zur
-  nächsten Zeile weiter (parallele Zweige, z. B. `–; Raute D`).
+- Die **nächste Zeile ist Nachfolger.** Eine angefügte oder eingefügte Zeile
+  hängt sich so von selbst in die Kette.
+- **Weitere Nachfolger** nur aus derselben Liste, z. B. `Lagerung O2-Los`.
+  **„–“** heisst: nicht zur nächsten Zeile weiter (parallele Zweige, z. B.
+  `–; Freigabe O2-Los`). **`zurück: Name`** ist eine Rückführung zu einer
+  früheren Zeile.
 - **Aus Excel einfügen**: Zeilen in dieser Spaltenreihenfolge einfügen, eine
   Kopfzeile wird erkannt.
 - **Prüfen** zeigt neu, geändert, mit angelegte Equipments und Materialien und
-  Warnungen, etwa eine Zeile ohne Vorgänger (zweiter Start). Erst
+  die Befunde des neuen Ablaufs. Fehler (unbekannter Nachfolger, Pfeil nach
+  oben ohne „zurück:“, doppelte Zeile) verhindern das Übernehmen. Erst
   **Übernehmen** schreibt, alles oder nichts.
 - Equipment, Input, Output und Nachfolger einer Zeile werden **ersetzt**, nicht
   ergänzt. Ein Schritt, der nicht mehr in der Liste steht, bleibt bestehen und
   wird gemeldet.
+- Ältere Bestände (Wartezeit oder Gate am Pfeil, Pfeile zwischen Prozessen)
+  stellt `python editor/editor.py --bestand … --umstellen` einmalig um;
+  Pfeile zwischen Prozessen bleiben und erscheinen als Befund.
 
 ## Pflegen
 

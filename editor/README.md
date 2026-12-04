@@ -33,7 +33,12 @@ Ablauf führt `editor/routing.js`, eine kleine Routing-Engine ohne Wissen über
 Prozesse: Kästen und Verbindungen mit Austritts- und Eintrittsseite hinein,
 rechtwinklige Linien (nie durch einen Kasten, gerade wo die Kästen sich
 gegenüberstehen, parallele Linien auf getrennten Spuren) und freie Plätze für
-Beschriftungen heraus. Test: `node tests/test_routing.js`. Gleich kurze Wege mit verschiedener Beziehung (Material als
+Beschriftungen heraus. Test: `node tests/test_routing.js`.
+Was aus Schritten, Pfeilen und Material folgt — Reihenfolge, Start und Ende,
+Befunde, Nachbarprozesse, Herkunft und Verwendung, die Eingabeliste —
+entscheidet `editor/prozesslogik.py` nach sechs Regeln (siehe `ANWENDUNG.md`),
+ohne Datenbank und für sich getestet: `python tests/test_prozesslogik.py`.
+Editor und Oberfläche rechnen das nicht selbst nach. Gleich kurze Wege mit verschiedener Beziehung (Material als
 Input und als Output) werden getrennte Spalten.
 
 **Datenmodell:** `editor/modell.json` (JSON-Schema mit `*Node`-Typen und
@@ -47,9 +52,10 @@ in SAP; die Räume einer Plant ergeben sich über ihre Equipments. Ergänzt (04.
 wird per Import übernommen, Datum und Intervall bewusst nicht, solange es dafür
 keine führende Quelle gibt — sonst würde der Atlas selbst zur Quelle. Geändert
 (04.12.2026): der **Schritttyp** (Fertigung, Prüfung/IPC, Lagerung, Freigabe)
-steht am Prozessschritt, am Pfeil zum Nachfolger nur noch die Art des
-Übergangs (normal, Wartezeit, Schleife). Ältere Bestände stellt
-`python editor/editor.py --bestand … --schritttyp-umstellen` einmalig um. Fehlende Pflichtfelder erscheinen als Lücke (rotes
+steht am Prozessschritt, am Pfeil zum Nachfolger nur noch Rückführung ja oder
+nein; Nachfolger gibt es nur im selben Prozess, Prozesse hängen über Material
+zusammen (Regeln in `ANWENDUNG.md`). Ältere Bestände stellt
+`python editor/editor.py --bestand … --umstellen` einmalig um. Fehlende Pflichtfelder erscheinen als Lücke (rotes
 „!“, Filter „Datenqualität“), erzwungen werden sie beim Anlegen nicht.
 Auswahlfelder nehmen nur Werte aus dem Modell; „Einheit“ eines Parameters ist
 Auswahl **oder** freier Text. Die **ID** (Feld `…ID`, aus SAP) ist je Typ
