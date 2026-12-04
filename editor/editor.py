@@ -1561,10 +1561,12 @@ def bedienen(ed, port):
         def do_GET(self):
             if self.path == "/api/zustand":
                 return self._senden(200, {"zustand": ed.zustand(), "layouts": ed.layouts(), "importe": ed.importe()})
-            seiten = {"/": "atlas.html", "/index.html": "atlas.html"}
+            seiten = {"/": ("atlas.html", "text/html"), "/index.html": ("atlas.html", "text/html"),
+                      "/routing.js": ("routing.js", "text/javascript")}
             if self.path in seiten:
-                with open(os.path.join(HIER, seiten[self.path]), "rb") as f:
-                    return self._senden(200, f.read(), "text/html; charset=utf-8")
+                datei, art = seiten[self.path]
+                with open(os.path.join(HIER, datei), "rb") as f:
+                    return self._senden(200, f.read(), art + "; charset=utf-8")
             self._senden(404, {"fehler": "nicht gefunden"})
 
         def do_POST(self):

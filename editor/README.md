@@ -28,7 +28,12 @@ Was zu einem Objekt gehört, rechnet der Server aus dem Modell
 so über das gesteuerte Equipment Schritt und Prozess), jeder Schritt ein
 flatgraph-`get_connected`. Die abgeleiteten Spalten (`spalten`) nehmen je
 Zieltyp den kürzesten Weg. **Ablauf** eines Prozesses: `Editor.ablauf` und
-`ablauf_speichern` (Liste mit Probelauf, alles oder nichts). Gleich kurze Wege mit verschiedener Beziehung (Material als
+`ablauf_speichern` (Liste mit Probelauf, alles oder nichts). Die Linien im
+Ablauf führt `editor/routing.js`, eine kleine Routing-Engine ohne Wissen über
+Prozesse: Kästen und Verbindungen mit Austritts- und Eintrittsseite hinein,
+rechtwinklige Linien (nie durch einen Kasten, gerade wo die Kästen sich
+gegenüberstehen, parallele Linien auf getrennten Spuren) und freie Plätze für
+Beschriftungen heraus. Test: `node tests/test_routing.js`. Gleich kurze Wege mit verschiedener Beziehung (Material als
 Input und als Output) werden getrennte Spalten.
 
 **Datenmodell:** `editor/modell.json` (JSON-Schema mit `*Node`-Typen und
