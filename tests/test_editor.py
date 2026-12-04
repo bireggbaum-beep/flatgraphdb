@@ -557,6 +557,15 @@ z = e.zustand()
 ausfuehrend = {k["von"] for k in z["kanten"] if k["art"] == "führt aus" and k["nach"] in e.bereich(O["p_elek"])["Prozessschritt"]}
 check("Bereich: am Prozess beteiligt ist, wer einen seiner Schritte ausführt",
       set(e.bereich(O["p_elek"])["Equipment"]) == ausfuehrend and reserve not in ausfuehrend, str(len(ausfuehrend)))
+b_sw = e.bereich(O["sw_dp"])
+check("Bereich: eine SPS-Software erreicht über das gesteuerte Equipment Schritt und Prozess (nicht nur der kürzeste Weg)",
+      b_sw.get("Prozessschritt") == [O["s_disp"]] and b_sw.get("Prozess") == [O["p_elek"]], str(b_sw.keys()))
+b_dl = e.bereich(O["druckluft"])
+check("Bereich: ein Medium erreicht die Schritte der Equipments, die es verwenden",
+      {O["s_ag"], O["s_disp"], O["s_lam"]} <= set(b_dl.get("Prozessschritt", [])))
+check("Bereich: der grobe Weg bleibt weg, wenn ein feiner gleich lang ist (Equipment → Prozess nur über Schritte)",
+      all(not e._ist_grob("Equipment", w) for w in e.alle_wege("Equipment", 3)["Prozess"])
+      and any(e._ist_grob("Prozess", w) for w in e.alle_wege("Prozess", 3)["Plant"]))
 check("Bereich: ohne Anker alle Objekte je Typ",
       sum(len(v) for v in e.bereich(None).values()) == len(e.zustand()["knoten"]) > 100)
 sp_eq = {s["titel"]: s for s in e.spalten("Equipment")}

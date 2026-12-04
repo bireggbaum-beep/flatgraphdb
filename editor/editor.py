@@ -1,5 +1,5 @@
 """
-Graph-Editor: Objekte erfassen, per Ziehen verknüpfen, als Baum lesen.
+Fertigungsatlas: Objekte erfassen, verknüpfen und als Tabelle erkunden (Oberfläche `atlas.html`).
 
     python editor/editor.py [--bestand PFAD] [--port 8765] [--modell DATEI]
 
@@ -493,7 +493,7 @@ class Editor:
         st = self.fluss(start, richtung)
         schritte = [r for r in st if r.startswith("Prozessschritt/")]
         ergebnis = {"Prozessschritt": set(schritte), "Material": {r for r in st if r.startswith("Material/")}}
-        for typ, wege in self.kurze_wege("Prozessschritt", 3).items():
+        for typ, wege in self.alle_wege("Prozessschritt", 3).items():
             if typ in ("Prozessschritt", "Material"):
                 continue
             ziel = ergebnis.setdefault(typ, set())
@@ -536,6 +536,22 @@ class Editor:
         werte = {r: {"x:produkt": sorted(fuer.get(r, [])), "x:stufe": [str(stufe[r])] if r in stufe else []} for r in refs}
         return spalten, werte
 
+    def alle_wege(self, von, max_hops):
+        """Je Zieltyp alle Wege laut Modell bis `max_hops` — für den Bereich.
+        Nur der kürzeste reichte nicht: Software unterstützt Prozessschritte
+        direkt, aber eine SPS-Software, die kein Schritt nennt, steuert ein
+        Equipment, das Schritte ausführt; dieser Weg fiel still weg. Ein grober
+        Weg fällt weg, wenn es zum selben Typ einen feinen gibt, der nicht
+        länger ist."""
+        je_typ = {}
+        for p in self.metapfade(von, None, max_hops):
+            je_typ.setdefault(p[-1]["typ"], []).append(p)
+        ergebnis = {}
+        for typ, wege in je_typ.items():
+            fein = [len(p) for p in wege if not self._ist_grob(von, p)]
+            ergebnis[typ] = [p for p in wege if not (self._ist_grob(von, p) and fein and min(fein) <= len(p))]
+        return ergebnis
+
     def bereich(self, anker=None, max_hops=3):
         """Was zum Anker gehört, je Typ {typ: [refs]} — Equipments im Raum (über
         die Plant), Schritte am Prozess. Ohne Anker: alle Objekte."""
@@ -545,7 +561,7 @@ class Editor:
         if self.db.get_node(anker, readonly=True) is None:
             raise Fehler("Dieses Objekt gibt es nicht (mehr).")
         ergebnis = {}
-        for typ, wege in self.kurze_wege(_anzeige(anker.partition("/")[0]), max_hops).items():
+        for typ, wege in self.alle_wege(_anzeige(anker.partition("/")[0]), max_hops).items():
             refs = set()
             for p in wege:
                 refs |= self._gehen(anker, p)
@@ -1174,11 +1190,6 @@ def _aktionen(ed):
             ed.einhaengen(d["unter"], ref, d.get("art"), umgekehrt=d.get("umgekehrt", False))
         return {"ref": ref, "hinweis": None if neu else "Gab es schon – nicht doppelt angelegt."}
 
-    def massen(d):
-        neu, alt, hinweise = ed.massen(d["text"], d["typ"], d.get("art"), d.get("unter"),
-                                       d.get("umgekehrt", False))
-        teile = [f"{neu} angelegt"] + ([f"{alt} vorhanden"] if alt else []) + hinweise
-        return {"hinweis": ", ".join(teile)}
 
     def aendern(d):
         ed.knoten_aendern(d["ref"], d.get("name"), d.get("felder"), d.get("notiz"))
@@ -1189,14 +1200,7 @@ def _aktionen(ed):
     def zurueck(d):
         ed.knoten_zurueck(d["ref"])
 
-    def reichweite(d):
-        sp = d.get("spec") or {}
-        return {"reichweite": ed.reichweite(d["quellen"], sp.get("richtung", "beide"), sp.get("tiefe", 2),
-                                            sp.get("arten") or None, bool(sp.get("halt")),
-                                            sp.get("modus", "frei"), sp.get("typen") or None), "_nur": True}
 
-    def metapfade(d):
-        return {"metapfade": ed.metapfade(d["von"], d.get("nach"), int(d.get("tiefe", 2))), "_nur": True}
 
     def tabelle(d):
         return {**ed.tabelle(d.get("anker"), d["typ"], d.get("fluss")), "_nur": True}
@@ -1236,22 +1240,15 @@ def _aktionen(ed):
         richtung = d.get("richtung", "aus")
         ed.verknuepfe(d["ref"], d["ziel"], d.get("art"), richtung, felder=d.get("felder"))
 
-    def kante_felder(d):
-        ed.kante_aendern(d["id"], d["felder"])
 
     def kante_weg(d):
         ed.kante_loeschen(d["id"])
 
-    def einhaengen(d):
-        ed.einhaengen(d["eltern"], d["kind"], d["art"], d.get("alte_kante"),
-                      d.get("umgekehrt", False))
 
-    return {"anlegen": anlegen, "massen": massen, "aendern": aendern,
+    return {"anlegen": anlegen, "aendern": aendern,
             "loeschen": loeschen, "zurueck": zurueck, "kante": kante,
-            "kante_weg": kante_weg, "kante_felder": kante_felder,
-            "mehrere_aendern": mehrere_aendern, "mehrere_loeschen": mehrere_loeschen,
-            "mehrere_zurueck": mehrere_zurueck, "reichweite": reichweite, "metapfade": metapfade,
-            "einhaengen": einhaengen, "tabelle": tabelle, "umfeld": umfeld, "layout": layout,
+            "kante_weg": kante_weg, "mehrere_aendern": mehrere_aendern, "mehrere_loeschen": mehrere_loeschen,
+            "mehrere_zurueck": mehrere_zurueck, "tabelle": tabelle, "umfeld": umfeld, "layout": layout,
             "importieren": importieren, "baum": baum, "tabelle_lesen": tabelle_lesen}
 
 
@@ -1272,7 +1269,7 @@ def bedienen(ed, port):
         def do_GET(self):
             if self.path == "/api/zustand":
                 return self._senden(200, {"zustand": ed.zustand(), "layouts": ed.layouts(), "importe": ed.importe()})
-            seiten = {"/": "atlas.html", "/index.html": "atlas.html", "/alt": "index.html"}
+            seiten = {"/": "atlas.html", "/index.html": "atlas.html"}
             if self.path in seiten:
                 with open(os.path.join(HIER, seiten[self.path]), "rb") as f:
                     return self._senden(200, f.read(), "text/html; charset=utf-8")

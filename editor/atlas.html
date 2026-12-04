@@ -83,6 +83,9 @@ th:hover{color:var(--text)}
 th.sortiert{color:var(--akzent)}
 td{padding:7px 10px;border-bottom:1px solid var(--linie);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
 tr.z{cursor:pointer}
+tr.z td,tr.gruppe td{height:38px;padding-top:0;padding-bottom:0;box-sizing:border-box}
+tr.luft td{padding:0;border:0}
+td.bild,th.bild{width:38px}
 tr.z:hover td{background:var(--fl)}
 tr.z.wahl td{background:var(--wahl)}
 tr.z.aktiv td{background:var(--wahl2)}
@@ -426,7 +429,7 @@ function seite() {
   const el = $("#seite"), fokus = document.activeElement?.id === "suchfeld", pos = $("#suchfeld")?.selectionStart;
   el.innerHTML = h;
   const f = $("#suchfeld");
-  f.oninput = () => { A.suche = f.value; seite(); tafel(); fuss(); };
+  f.oninput = () => { A.suche = f.value; clearTimeout(A.suchUhr); A.suchUhr = setTimeout(() => { seite(); tafel(); }, 180); };
   // Enter: der erste Treffer (bei einer genauen Nummer genau dieser) wird geöffnet
   f.onkeydown = e => { if (e.key === "Enter" && A.trefferJetzt?.length) { const r = A.trefferJetzt[0].ref; A.suche = ""; seite(); tafel(); fuss(); oeffne(r); } };
   if (fokus) { f.focus(); f.setSelectionRange(pos, pos); }
@@ -453,8 +456,9 @@ function setzeAnker(ref) {
 async function oeffne(ref) {
   A.aktiv = ref; A.zuordnen = null; A.bearb = null;
   $("#app").classList.remove("ohne-ins"); ls.schreib("ohneIns", false);
+  markiereAktiv();
   try { A.umfeld = await api("umfeld", {ref}); } catch (e) { meldung(e.message, true); }
-  merkeHash(); tafel(); inspektor();
+  merkeHash(); inspektor();
 }
 
 // --- Kopf ----------------------------------------------------------------
@@ -489,7 +493,6 @@ $("#layoutmenue").onclick = e => {
     ["Auf Standard zurücksetzen", () => { A.lay[A.typ] = {...standardLayout(), name: L.name}; zeichne(); }],
     null,
     ["Tabelle als CSV", csv],
-    ["Alter Editor", () => window.open("/alt", "_blank")],
   ]);
 };
 async function varianteSpeichern(name, vorgabe) {
@@ -596,50 +599,108 @@ function zelle(ref, sp) {
   if (sp.abg?.text) return `<td class="mono">${esc(refs.join(", "))}</td>`;
   return `<td title="${esc(refs.map(nameVon).join(", "))}">${refs.map(r => `<span class="lk" data-oeffne="${esc(r)}">${esc(nameVon(r))}</span>`).join(", ")}</td>`;
 }
+// Feste Zeilenhöhe: nur so lässt sich ausrechnen, welche Zeilen sichtbar sind.
+// Gezeichnet wird nur dieser Ausschnitt — bei 2000 Zeilen kostete jedes
+// Neuzeichnen über eine Sekunde.
+const ZH = 38;
 function tafel() {
   const el = $("#tafel"), L = lay(), sp = sichtbareSpalten(), zeilen = sichtbareZeilen();
+  A.sichtbar = zeilen;
+  const ort = [A.anker, A.typ, A.fluss].join("|");
+  if (A.tafelOrt !== ort) { A.tafelOrt = ort; el.scrollTop = 0; }
   if (!A.tab) { el.innerHTML = ""; return; }
   if (!zeilen.length) {
     el.innerHTML = `<div class="leerhinweis">${A.tab.zeilen.length ? "Keine Treffer für Suche oder Filter." : `Hier gibt es kein ${esc(A.typ)}.`}<br><br>` +
       `<button class="k" id="leer-neu">＋ ${esc(A.typ)} anlegen</button></div>`;
     $("#leer-neu").onclick = () => neuDialog(A.typ); fuss(); return;
   }
-  const alleGewaehlt = zeilen.every(r => A.auswahl.has(r));
-  let h = `<table><thead><tr><th class="cb"><input type="checkbox" id="alle"${alleGewaehlt ? " checked" : ""}></th><th></th>` +
-    [{key: "name", titel: "Name"}, ...sp].map(s => `<th data-sort="${esc(s.key)}" class="${L.sort === s.key ? "sortiert" : ""}" title="${esc(s.abg?.weg || "")}">${esc(s.titel)}${L.sort === s.key ? (L.absteigend ? " ▴" : " ▾") : ""}</th>`).join("") +
-    `</tr></thead><tbody>`;
-  const zeile = r => `<tr class="z${A.auswahl.has(r) ? " wahl" : ""}${A.aktiv === r ? " aktiv" : ""}" data-ref="${esc(r)}">` +
-    `<td class="cb"><input type="checkbox" data-cb="${esc(r)}"${A.auswahl.has(r) ? " checked" : ""}></td>` +
-    `<td class="bild">${typbild(typVon(r))}</td><td class="nm" title="${esc([nameVon(r), ...(A.N[r]?.luecken || [])].join(" – "))}">${esc(nameVon(r))}${A.N[r]?.luecken?.length ? '<span class="luecke">!</span>' : ""}</td>` + sp.map(s => zelle(r, s)).join("") + `</tr>`;
-  const gsp = L.gruppe && sp.find(s => s.key === L.gruppe);
+  // Flache Liste aus Gruppenköpfen und Zeilen; ein Objekt mit mehreren Werten steht in jeder seiner Gruppen
+  const liste = [], gsp = L.gruppe && sp.find(s => s.key === L.gruppe);
   if (gsp) {
-    // Ein Objekt mit mehreren Werten steht in jeder seiner Gruppen
     const gruppen = {};
     for (const r of zeilen) { const w = wert(r, gsp); for (const g of (w.length ? w : [""])) (gruppen[g] ||= []).push(r); }
     for (const g of Object.keys(gruppen).sort((a, b) => a === "" ? 1 : b === "" ? -1 : vergleich(a, b))) {
-      const zu = A.zu[g];
-      h += `<tr class="gruppe" data-gruppe="${esc(g)}"><td colspan="${sp.length + 3}">${zu ? "▸" : "▾"} ${esc(gsp.titel)}: <b>${g === "" ? "(keine)" : esc(g)}</b> · ${gruppen[g].length}</td></tr>`;
-      if (!zu) h += gruppen[g].map(zeile).join("");
+      liste.push({g, n: gruppen[g].length, titel: gsp.titel});
+      if (!A.zu[g]) for (const r of gruppen[g]) liste.push({r});
     }
-  } else h += zeilen.map(zeile).join("");
-  el.innerHTML = h + "</tbody></table>";
-  el.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
-    if (L.sort === th.dataset.sort) L.absteigend = !L.absteigend; else { L.sort = th.dataset.sort; L.absteigend = false; }
-    kopf(); tafel();
-  });
-  $("#alle").onclick = e => { zeilen.forEach(r => e.target.checked ? A.auswahl.add(r) : A.auswahl.delete(r)); tafel(); massenLeiste(); };
-  el.querySelectorAll("[data-gruppe]").forEach(g => g.onclick = () => { A.zu[g.dataset.gruppe] = !A.zu[g.dataset.gruppe]; tafel(); });
-  el.querySelectorAll("tr.z").forEach(tr => tr.onclick = ev => {
-    const r = tr.dataset.ref;
-    if (ev.target.dataset.cb) { ev.target.checked ? A.auswahl.add(r) : A.auswahl.delete(r); tr.classList.toggle("wahl", ev.target.checked); massenLeiste(); return; }
-    if (ev.target.dataset.oeffne) return oeffne(ev.target.dataset.oeffne);
-    if (ev.shiftKey || ev.ctrlKey || ev.metaKey) { A.auswahl.has(r) ? A.auswahl.delete(r) : A.auswahl.add(r); tafel(); massenLeiste(); return; }
-    oeffne(r);
-  });
+  } else for (const r of zeilen) liste.push({r});
+  A.liste = liste; A.tsp = sp;
+  const breitenFuer = sp.map(s => s.key).join("|") + "#" + A.typ;
+  if (A.breitenFuer !== breitenFuer) { A.breitenFuer = breitenFuer; A.breiten = null; }
+  const alleGewaehlt = zeilen.every(r => A.auswahl.has(r));
+  el.innerHTML = `<table id="tt"><colgroup id="cg"></colgroup><thead><tr><th class="cb"><input type="checkbox" id="alle"${alleGewaehlt ? " checked" : ""}></th><th class="bild"></th>` +
+    [{key: "name", titel: "Name"}, ...sp].map(s => `<th data-sort="${esc(s.key)}" class="${L.sort === s.key ? "sortiert" : ""}" title="${esc(s.abg?.weg || "")}">${esc(s.titel)}${L.sort === s.key ? (L.absteigend ? " ▴" : " ▾") : ""}</th>`).join("") +
+    `</tr></thead><tbody id="tb"></tbody></table>`;
+  A.von = A.bis = -1;
+  ausschnitt();
   fuss();
 }
+function zeileHtml(it) {
+  const sp = A.tsp;
+  if (it.g !== undefined)
+    return `<tr class="gruppe" data-gruppe="${esc(it.g)}"><td colspan="${sp.length + 3}">${A.zu[it.g] ? "▸" : "▾"} ${esc(it.titel)}: <b>${it.g === "" ? "(keine)" : esc(it.g)}</b> · ${it.n}</td></tr>`;
+  const r = it.r;
+  return `<tr class="z${A.auswahl.has(r) ? " wahl" : ""}${A.aktiv === r ? " aktiv" : ""}" data-ref="${esc(r)}">` +
+    `<td class="cb"><input type="checkbox" data-cb="${esc(r)}"${A.auswahl.has(r) ? " checked" : ""}></td>` +
+    `<td class="bild">${typbild(typVon(r))}</td><td class="nm" title="${esc([nameVon(r), ...(A.N[r]?.luecken || [])].join(" – "))}">${esc(nameVon(r))}${A.N[r]?.luecken?.length ? '<span class="luecke">!</span>' : ""}</td>` + sp.map(s => zelle(r, s)).join("") + `</tr>`;
+}
+function ausschnitt() {
+  const el = $("#tafel"), tb = $("#tb");
+  if (!tb || !A.liste) return;
+  const kopfH = el.querySelector("thead")?.offsetHeight || ZH;
+  const von = Math.max(0, Math.floor((el.scrollTop - kopfH) / ZH) - 15);
+  const bis = Math.min(A.liste.length, von + Math.ceil(el.clientHeight / ZH) + 30);
+  if (von === A.von && bis === A.bis) return;
+  A.von = von; A.bis = bis;
+  const luft = h => h ? `<tr class="luft" style="height:${h}px"><td colspan="${A.tsp.length + 3}"></td></tr>` : "";
+  tb.innerHTML = luft(von * ZH) + A.liste.slice(von, bis).map(zeileHtml).join("") + luft((A.liste.length - bis) * ZH);
+  if (!A.breiten) {
+    // Spaltenbreiten einmal aus dem ersten Ausschnitt festhalten, sonst springen sie beim Scrollen
+    A.breiten = [...el.querySelectorAll("thead th")].map(th => Math.max(th.classList.contains("cb") || th.classList.contains("bild") ? 0 : 90, th.offsetWidth));
+  }
+  $("#cg").innerHTML = A.breiten.map(w => `<col style="width:${w}px">`).join("");
+  $("#tt").style.tableLayout = "fixed";
+}
+function markiereAktiv() {
+  document.querySelectorAll("#tb tr.aktiv").forEach(tr => tr.classList.remove("aktiv"));
+  if (A.aktiv) document.querySelector(`#tb tr[data-ref="${CSS.escape(A.aktiv)}"]`)?.classList.add("aktiv");
+}
+function zeigeZeile(r) {
+  // Zeile in den sichtbaren Bereich holen, auch wenn sie noch nicht gezeichnet ist
+  const el = $("#tafel"), i = (A.liste || []).findIndex(it => it.r === r);
+  if (i < 0) return;
+  const kopfH = el.querySelector("thead")?.offsetHeight || ZH, oben = kopfH + i * ZH;
+  if (oben < el.scrollTop + kopfH) el.scrollTop = oben - kopfH;
+  else if (oben + ZH > el.scrollTop + el.clientHeight) el.scrollTop = oben + ZH - el.clientHeight;
+  ausschnitt(); markiereAktiv();
+}
+// Ereignisse einmal am Container statt an jeder Zeile
+$("#tafel").addEventListener("scroll", () => requestAnimationFrame(ausschnitt));
+$("#tafel").addEventListener("click", ev => {
+  const L = lay(), th = ev.target.closest("th[data-sort]");
+  if (ev.target.id === "alle") {
+    A.sichtbar.forEach(r => ev.target.checked ? A.auswahl.add(r) : A.auswahl.delete(r));
+    A.von = -1; ausschnitt(); massenLeiste(); return;
+  }
+  if (th) {
+    if (L.sort === th.dataset.sort) L.absteigend = !L.absteigend; else { L.sort = th.dataset.sort; L.absteigend = false; }
+    kopf(); tafel(); return;
+  }
+  const tr = ev.target.closest("tr");
+  if (!tr) return;
+  if (tr.dataset.gruppe !== undefined) { A.zu[tr.dataset.gruppe] = !A.zu[tr.dataset.gruppe]; tafel(); return; }
+  if (!tr.classList.contains("z")) return;
+  const r = tr.dataset.ref;
+  if (ev.target.dataset.cb) { ev.target.checked ? A.auswahl.add(r) : A.auswahl.delete(r); tr.classList.toggle("wahl", ev.target.checked); massenLeiste(); return; }
+  if (ev.target.dataset.oeffne) return oeffne(ev.target.dataset.oeffne);
+  if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
+    const an = !A.auswahl.has(r); an ? A.auswahl.add(r) : A.auswahl.delete(r);
+    tr.classList.toggle("wahl", an); tr.querySelector("[data-cb]").checked = an; massenLeiste(); return;
+  }
+  oeffne(r);
+});
 function fuss() {
-  const n = sichtbareZeilen().length, alle = A.tab?.zeilen?.length || 0;
+  const n = (A.sichtbar || sichtbareZeilen()).length, alle = A.tab?.zeilen?.length || 0;
   $("#fuss").innerHTML = `<span>${n}${n !== alle ? " von " + alle : ""} ${esc(A.typ)}</span>` + (A.anker ? `<span>im Bereich ${esc(nameVon(A.anker))}</span>` : "");
 }
 function csv() {
@@ -725,7 +786,7 @@ function neuDialog(typ) {
     try {
       const d = await api("anlegen", {typ: t, name, verknuepfen: verkn});
       s.remove(); if (d.hinweis) meldung(d.hinweis);
-      A.aktiv = d.ref; if (t !== A.typ && !(A.tab?.zahlen?.[t])) A.typ = t;
+      A.aktiv = d.ref; A.typ = t;          // das neue Objekt soll in der Tabelle zu sehen sein
       await neuLaden();
     } catch (e) { meldung(e.message, true); }
   };
@@ -990,11 +1051,11 @@ function inspektor() {
 addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#suchfeld")?.focus(); return; }
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) || document.querySelector(".schleier")) return;
-  if (e.key === "Escape") { if (A.auswahl.size) { A.auswahl.clear(); tafel(); massenLeiste(); } else { A.aktiv = null; merkeHash(); tafel(); inspektor(); } }
+  if (e.key === "Escape") { if (A.auswahl.size) { A.auswahl.clear(); tafel(); massenLeiste(); } else { A.aktiv = null; merkeHash(); markiereAktiv(); inspektor(); } }
   if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "j" || e.key === "k") {
-    const z = sichtbareZeilen(); if (!z.length) return;
+    const z = (A.liste || []).filter(it => it.r).map(it => it.r); if (!z.length) return;
     const i = z.indexOf(A.aktiv), n = e.key === "ArrowDown" || e.key === "j" ? Math.min(z.length - 1, i + 1) : Math.max(0, i - 1);
-    e.preventDefault(); oeffne(z[i < 0 ? 0 : n]).then(() => document.querySelector("tr.aktiv")?.scrollIntoView({block: "nearest"}));
+    e.preventDefault(); A.aktiv = z[i < 0 ? 0 : n]; zeigeZeile(A.aktiv); oeffne(A.aktiv);
   }
 });
 start();
