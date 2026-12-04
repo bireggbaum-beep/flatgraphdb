@@ -706,7 +706,7 @@ check("Ablauf: die Schleife zählt nicht für die Reihenfolge (Siebdruck Ag blei
       ae["knoten"][0]["ref"] == O["s_ag"] and ae["knoten"][0]["start"])
 rl = e.ablauf_speichern(O["p_elek"], ae["zeilen"], probe=False)
 check("Ablauf: die Liste unverändert zurückgeschrieben ändert nichts, auch nicht Schleife und Übergang in den nächsten Prozess",
-      (rl["neu"], rl["geaendert"], rl["fehler"], rl["gleich"]) == ([], [], [], 7)
+      (rl["neu"], rl["geaendert"], rl["fehler"], rl["gleich"], rl["warnungen"]) == ([], [], [], 7, [])
       and (O["s_ag"], "Schleife (Rückführung)") in e._nachfolger(O["s_ipc"]) and (O["s_lam"], "Normal") in e._nachfolger(O["s_vak"]), str(rl))
 z2 = [dict(z) for z in ab["zeilen"]]
 z2.insert(2, {"name": "Plasmabehandlung", "typ": "Fertigungsschritt", "equipment": "Plasmagerät PG-1", "input": "", "output": "", "nachfolger": "", "uebergang": ""})
@@ -720,6 +720,12 @@ check("Ablauf: eingefügte Zeile hängt sich zwischen ihre Nachbarn, gehört zum
       ue2["uebernommen"] and [z for z, _ in e._nachfolger(O["x_ent"])] == [plas] and [z for z, _ in e._nachfolger(plas)] == [O["x_spot"]]
       and O["p_o2"] in e.db.get_connected(plas, "out", e._art_b("ist Teil von"))
       and len(e.db.get_connected(plas, "in", e._art_b("führt aus"))) == 1)
+z4 = [dict(z) for z in e.ablauf(O["p_o2"])["zeilen"]]
+nach_dichtung = next(i for i, z in enumerate(z4) if z["name"] == "Dichtung montieren") + 1
+z4.insert(nach_dichtung, {"name": "Endkontrolle O2", "typ": "Prüfung / IPC (Gate)"})
+w4 = e.ablauf_speichern(O["p_o2"], z4, probe=True)["warnungen"]
+check("Ablauf: eine eingefügte Zeile, die die Zeile davor nicht als Nachfolger nennt, wird als zweiter Start gemeldet",
+      any("Endkontrolle O2" in w and "zweiter Start" in w for w in w4), str(w4))
 z3 = [z for z in e.ablauf(O["p_o2"])["zeilen"] if z["name"] != "Plasmabehandlung"]
 ue3 = e.ablauf_speichern(O["p_o2"], z3, probe=False)
 check("Ablauf: eine gestrichene Zeile wird gemeldet, der Schritt bleibt, die Kette schliesst sich wieder",

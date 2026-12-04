@@ -46,6 +46,9 @@ ist ein Equipment, das einen seiner Schritte ausführt.
 | Equipment ohne Dokument | Alle Objekte | Equipment | Gruppieren nach Dokument → „(keine)“ |
 | Was hängt an diesem CPP? | – | – | Zeile anklicken: Inspektor zeigt Zusammenhang und Beziehungen |
 | Was betrifft ein Ausfall von Gerät X? | X öffnen → **Als Bereich →** | Prozessschritt oder Prozess | – |
+| Was betrifft eine Änderung an Software oder Medium? | z. B. *Dispenser-Steuerung* → Als Bereich → | Prozessschritt, Prozess, Parameter | auch über das gesteuerte bzw. versorgte Equipment |
+| Welche Geräte sind noch nicht freigegeben (SAP INIT)? | Alle Objekte | Equipment | Facette Qualifizierungsstatus = INIT |
+| Wie läuft der Prozess ab, wo sind die Prüfungen? | Prozesse › *Prozess* | Prozessschritt | **Ablauf** statt Tabelle |
 | Welche Equipments braucht der Analysator, über alle Komponenten? | Produkte › *Blutgasanalysator BG-1* (Herkunft) | Equipment | Gruppieren nach Plant |
 | Welche CPPs hat der O2-Sensor, Kalibrierung eingeschlossen? | Produkte › Analysator › *O2-Sensor* | Parameter | Facette Klasse = CPP |
 | Alle Rohstoffe eines Produkts | Produkte › *Produkt* | Material | Facette Typ = Raw Material, sortiert nach Stufe |
@@ -75,6 +78,37 @@ Die Material-Tabelle zeigt **für Produkt** und **Stufe** (0 = Endprodukt,
 wo die Materialnummer wechselt; ein reiner Zustandswechsel (kalibriert, frei)
 bleibt dasselbe Material. Ein Material, das kein Schritt erzeugt und das weder
 Rohstoff noch Zukaufteil ist, trägt ein rotes **!** – dort bricht die Herkunft ab.
+
+## Ablauf eines Prozesses
+
+Ist ein Prozess der Bereich und sind Prozessschritte die Zeilen, schaltet
+**Tabelle | Ablauf** auf ein Bild von oben nach unten um:
+
+- Jede Karte ist ein Schritt mit **Schritttyp** (Farbe links: grau Fertigung,
+  gelb Prüfung/IPC, blau Lagerung/Wartezeit, grün Freigabe), Equipment, Input
+  (⇢) und Output (⇠). **Start** und **Ende** sind markiert.
+- Pfeile: durchgezogen normal, blau gestrichelt **Wartezeit**, violett ↺
+  **Schleife** (Rückführung, zählt nicht für die Reihenfolge).
+- Rechts daneben, gestrichelt: woher ein Schritt aus einem **anderen Prozess**
+  kommt und wohin er weitergeht (Sensorlösung aus dem Chemlab, Kalibrierung,
+  Montage). Klick öffnet den Schritt.
+
+**Ablauf bearbeiten** öffnet den Ablauf als Liste, eine Zeile je Schritt in
+Reihenfolge: Schritt, ID, Schritttyp, Equipment, Input, Output, Nachfolger,
+Übergang. Mehrere Einträge mit „;“ trennen.
+
+- **Nachfolger leer** heisst „die nächste Zeile“; **„–“** heisst kein
+  Nachfolger; sonst Namen, auch von Schritten anderer Prozesse, je mit Übergang
+  in [ ], z. B. `Probe kalibrieren; Lagerung O2-Los` oder
+  `Module einsetzen [Wartezeit / Haltezeit]`.
+- **Aus Excel einfügen**: Zeilen in dieser Spaltenreihenfolge einfügen, eine
+  Kopfzeile wird erkannt.
+- **Prüfen** zeigt neu, geändert, mit angelegte Equipments und Materialien und
+  Warnungen, etwa eine eingefügte Zeile ohne Vorgänger (zweiter Start). Erst
+  **Übernehmen** schreibt, alles oder nichts.
+- Equipment, Input, Output und Nachfolger einer Zeile werden **ersetzt**, nicht
+  ergänzt. Ein Schritt, der nicht mehr in der Liste steht, bleibt bestehen und
+  wird gemeldet.
 
 ## Pflegen
 

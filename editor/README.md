@@ -21,10 +21,12 @@ Spalten zuordnen, prüfen, übernehmen — Schlüssel ist die ID, alles oder nic
 (`Editor.importieren`); die Zuordnung je Spaltenname merkt sich `importe.json`. Bedienung und
 Beispiele: `ANWENDUNG.md`.
 
-Was zu einem Objekt gehört und was in den abgeleiteten Spalten steht, rechnet
-der Server aus dem Modell (`Editor.bereich`, `spalten`, `tabelle`): je Zieltyp
-der kürzeste Weg über die erlaubten Beziehungen, jeder Schritt ein flatgraph-
-`get_connected`. Gleich kurze Wege mit verschiedener Beziehung (Material als
+Was zu einem Objekt gehört, rechnet der Server aus dem Modell
+(`Editor.bereich`): alle erlaubten Wege bis drei Schritte (Software erreicht
+so über das gesteuerte Equipment Schritt und Prozess), jeder Schritt ein
+flatgraph-`get_connected`. Die abgeleiteten Spalten (`spalten`) nehmen je
+Zieltyp den kürzesten Weg. **Ablauf** eines Prozesses: `Editor.ablauf` und
+`ablauf_speichern` (Liste mit Probelauf, alles oder nichts). Gleich kurze Wege mit verschiedener Beziehung (Material als
 Input und als Output) werden getrennte Spalten.
 
 **Datenmodell:** `editor/modell.json` (JSON-Schema mit `*Node`-Typen und
@@ -36,7 +38,11 @@ hängt am Equipment („Equipment steht in Raum“ statt „Plant steht in Raum�
 in SAP; die Räume einer Plant ergeben sich über ihre Equipments. Ergänzt (04.12.2026):
 **Qualifizierungsstatus** am Equipment (PROD / INIT). Führend ist SAP; das Feld
 wird per Import übernommen, Datum und Intervall bewusst nicht, solange es dafür
-keine führende Quelle gibt — sonst würde der Atlas selbst zur Quelle. Fehlende Pflichtfelder erscheinen als Lücke (rotes
+keine führende Quelle gibt — sonst würde der Atlas selbst zur Quelle. Geändert
+(04.12.2026): der **Schritttyp** (Fertigung, Prüfung/IPC, Lagerung, Freigabe)
+steht am Prozessschritt, am Pfeil zum Nachfolger nur noch die Art des
+Übergangs (normal, Wartezeit, Schleife). Ältere Bestände stellt
+`python editor/editor.py --bestand … --schritttyp-umstellen` einmalig um. Fehlende Pflichtfelder erscheinen als Lücke (rotes
 „!“, Filter „Datenqualität“), erzwungen werden sie beim Anlegen nicht.
 Auswahlfelder nehmen nur Werte aus dem Modell; „Einheit“ eines Parameters ist
 Auswahl **oder** freier Text. Die **ID** (Feld `…ID`, aus SAP) ist je Typ

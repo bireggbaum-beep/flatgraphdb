@@ -1350,6 +1350,13 @@ class Editor:
                 continue
             if geaendert and z["name"] not in erg["neu"] and z["name"] not in erg["geaendert"]:
                 erg["geaendert"].append(z["name"])
+        # Eine Zeile ohne Vorgänger mitten in der Liste ist meist ein Versehen:
+        # die Zeile darüber nennt ihre Nachfolger ausdrücklich, ohne sie
+        for nr, ref in enumerate(refs[1:], 2):
+            if not any(not self._ist_schleife(e.get("TransitionType", ""))
+                       for _eid, e in self.db.get_connected_edges(ref, "in", self._fl("folge"))):
+                erg["warnungen"].append(f"Zeile {nr} „{zeilen[nr - 1]['name']}“ hat keinen Vorgänger und wird ein zweiter Start. "
+                                        f"Gewollt? Sonst bei der Zeile davor als Nachfolger eintragen.")
         erg["gleich"] = len(zeilen) - len(erg["neu"]) - len(erg["geaendert"])
         for r in sorted(vorher - alle_schritte):
             erg["warnungen"].append(f"„{name_von(r)}“ steht nicht mehr in der Liste; der Schritt bleibt bestehen, ändern oder löschen im Inspektor.")
