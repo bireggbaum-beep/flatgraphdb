@@ -21,6 +21,13 @@
     "Prozessschritt"
   ],
   "kontext_hinweis": "Diese Typen erscheinen in der Tabelle ab Werk als abgeleitete Spalte, auch wenn sie zwei Schritte entfernt sind (Raum eines Equipments über die Plant).",
+  "spaltenwahl": {
+    "Material": [
+      "Prozessschritt",
+      "Prozess"
+    ]
+  },
+  "spaltenwahl_hinweis": "Je Typ die Zieltypen, deren abgeleitete Spalten der Dialog „Spalten …“ direkt anbietet; die übrigen stehen zugeklappt unter „Weitere Spalten“. Typen ohne Eintrag: alle direkt. Angehakte Spalten bleiben immer sichtbar.",
   "fluss": {
     "input": "benötigt Input",
     "output": "erzeugt Output",

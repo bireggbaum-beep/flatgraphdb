@@ -628,6 +628,29 @@ check("Tabelle entlang des Flusses: Equipments des O2-Sensors samt Chemlab und K
 tm = e.tabelle(None, "Material")
 check("Material-Spalten: der Pool geht in den Analysator, Stufe 3",
       tm["werte"][O["o_pool"]]["x:produkt"] == [O["o_bga"]] and tm["werte"][O["o_pool"]]["x:stufe"] == ["3"])
+# --- Material-Tabelle: Spaltenwahl, Facetten, Produktbaum (#59) ---
+mat_sp = e.spalten("Material")
+check("Spaltenwahl: beim Material sind nur Prozessschritt- und Prozess-Spalten direkt, die übrigen 10 „weitere“",
+      {s["typ"] for s in mat_sp if not s.get("weitere")} == {"Prozessschritt", "Prozess"}
+      and sum(bool(s.get("weitere")) for s in mat_sp) == 10, str(sorted((s["titel"], s.get("weitere")) for s in mat_sp)))
+check("Spaltenwahl: ein Typ ohne Eintrag (Equipment) hat keine „weiteren“ Spalten",
+      not any("weitere" in s for s in e.spalten("Equipment")))
+check("Spaltenwahl: die Zusatzspalten für Produkt und Stufe sind nie „weitere“",
+      not any(s.get("weitere") for s in tm["spalten"] if s["key"] in ("x:produkt", "x:stufe")))
+w_json = os.path.join(WURZEL, "regeln_falsch.json")
+with open(w_json, "w", encoding="utf-8") as f_:
+    f_.write('{"spaltenwahl": {"material": ["prozess", "Gibtsnicht"], "Nixtyp": ["Prozess"]}}')
+mw = Modell("editor/modell.json")
+check("Spaltenwahl: unbekannte Typnamen landen in der Fehlerliste, bekannte (auch klein geschrieben) gelten",
+      mw.lade_wegregeln(w_json) == ["Nixtyp", "Gibtsnicht"] and mw.spaltenwahl == {"Material": ["Prozess"]})
+check("Facetten: für Produkt und Stufe sagt der Server, dass sie Facetten sind; keine andere Spalte",
+      {s["key"] for s in tm["spalten"] if s.get("facette")} == {"x:produkt", "x:stufe"})
+pbaum = e.produktbaum()
+check("Produktbaum: Zukaufteile des Analysators sind Elektronikmodul, Gehäuse und Schraubenset; kinder bleibt vollständig",
+      set(pbaum["zukauf"][O["o_bga"]]) == {O[k] for k in ("o_elek", "o_geh", "o_schr")}
+      and len(pbaum["kinder"][O["o_bga"]]) == 5)
+check("Produktbaum: ein Produkt ohne Blatt-Komponenten hat eine leere Liste (kein Eintrag in der Seitenleiste)",
+      pbaum["zukauf"][O["m_dev"]] == [])
 luecke, _ = e.knoten_anlegen("Material", "Zwischenprodukt ohne Herkunft", {"MaterialID": "MAT-990", "MaterialType": "Work in Progress (WIP) / Intermediate Product"})
 roh, _ = e.knoten_anlegen("Material", "Rohstoff ohne Schritt", {"MaterialID": "MAT-991", "MaterialType": "Raw Material"})
 lk = {k["ref"]: k["luecken"] for k in e.zustand()["knoten"]}

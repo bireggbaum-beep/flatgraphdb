@@ -124,7 +124,7 @@ class Modell:
             art_merken(a)
         self.arten = list(gesehen.values())
         self.hubs, self.einzeln, self.grob, self.kontext, self.fluss = [], [], set(), [], None
-        self.beschriftung = {}
+        self.beschriftung, self.spaltenwahl = {}, {}
         self.regeln, self.kantenfelder = [], {}      # Regel: von, art, nach; Art -> [Attribut]
         for von, art, nach, attr in paare:
             art = self.kanon_art(art)
@@ -160,6 +160,11 @@ class Modell:
         self.kontext = [t for t in (self.kanon_typ(x) for x in daten.get("kontext", [])) if t]
         self.beschriftung = {a: v for a, v in ((self.kanon_art(x), v) for x, v in daten.get("beschriftung", {}).items()) if a}
         fehler += [x for x in daten.get("beschriftung", {}) if not self.kanon_art(x)]
+        # je Typ die Zieltypen, deren Spalten der Dialog direkt anbietet; der Rest steht unter „Weitere“
+        self.spaltenwahl = {t: [z for z in (self.kanon_typ(x) for x in ziele) if z]
+                            for t, ziele in ((self.kanon_typ(k), v) for k, v in daten.get("spaltenwahl", {}).items()) if t}
+        fehler += [k for k in daten.get("spaltenwahl", {}) if not self.kanon_typ(k)]
+        fehler += [x for k, v in daten.get("spaltenwahl", {}).items() if self.kanon_typ(k) for x in v if not self.kanon_typ(x)]
         f = daten.get("fluss")
         if f:
             arten = {k: self.kanon_art(f.get(k, "")) for k in ("input", "output", "folge")}
@@ -473,9 +478,15 @@ class Editor:
         return prozesslogik.produkte(g or self._prozessgraph(), lambda d: self._ist(d, self.modell.fluss["produkt"]))
 
     def produktbaum(self):
-        """Seitenleiste: Endprodukt ▸ Komponenten (Stufe 1 der Herkunft)."""
+        """Seitenleiste: Endprodukt ▸ Komponenten (Stufe 1 der Herkunft).
+        `zukauf`: welche dieser Komponenten Blatt-Material sind (Rohstoff,
+        Zukaufteil — dieselbe Regel wie bei den Lücken); `kinder` bleibt
+        vollständig, damit anderes daran hängen kann."""
         g = self._prozessgraph()
-        return {"kinder": {p: prozesslogik.komponenten(g, p) for p in self.produkte(g)}, "ohne": []}
+        kinder = {p: prozesslogik.komponenten(g, p) for p in self.produkte(g)}
+        blatt = {m for m, d in g.materialien.items() if self._ist(d, self.modell.fluss["blatt"])}
+        return {"kinder": kinder, "ohne": [],
+                "zukauf": {p: [k for k in ks if k in blatt] for p, ks in kinder.items()}}
 
     def _produktspalten(self, typ, refs):
         """Zusatzspalten für Material: in welche Endprodukte es eingeht und auf
@@ -489,9 +500,9 @@ class Editor:
                 if r.startswith("Material/"):
                     fuer.setdefault(r, set()).add(p)
                     stufe[r] = min(stufe.get(r, s), s)
-        spalten = [{"key": "x:produkt", "titel": "für Produkt", "typ": "Material", "pfad": [], "standard": True,
+        spalten = [{"key": "x:produkt", "titel": "für Produkt", "typ": "Material", "pfad": [], "standard": True, "facette": True,
                     "weg": "Endprodukte, in die das Material über den Fluss eingeht"},
-                   {"key": "x:stufe", "titel": "Stufe", "typ": "", "pfad": [], "standard": True, "text": True,
+                   {"key": "x:stufe", "titel": "Stufe", "typ": "", "pfad": [], "standard": True, "text": True, "facette": True,
                     "weg": "0 = Endprodukt, 1 = geht direkt ein, 2 = in eine Komponente …"}]
         werte = {r: {"x:produkt": sorted(fuer.get(r, [])), "x:stufe": [str(stufe[r])] if r in stufe else []} for r in refs}
         return spalten, werte
@@ -586,6 +597,10 @@ class Editor:
                     "titel": titel[n] if titel else f"{ziel} ({z})" if z else ziel, "typ": ziel, "pfad": p,
                     "weg": " ".join(f"{'←' if s['richtung'] == 'ein' else '→'} {s['art']} {'←' if s['richtung'] == 'ein' else '→'} {s['typ']}" for s in p),
                     "standard": len(p) == 1 or ziel in self.modell.kontext})
+        wahl = self.modell.spaltenwahl.get(typ)
+        if wahl is not None:
+            for sp in ergebnis:
+                sp["weitere"] = sp["typ"] not in wahl
         return ergebnis
 
     def tabelle(self, anker, typ, fluss=None):

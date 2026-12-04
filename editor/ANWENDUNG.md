@@ -61,7 +61,9 @@ Ein Produkt ist im Modell ein Material. Links unter **Produkte** stehen die
 Endprodukte (Materialtyp Finished Good oder Finished Medical Device, das in
 nichts mehr eingeht), darunter ihre Komponenten: was in die Endmontage eingeht.
 Niemand pflegt dafür eine Stückliste – sie ergibt sich aus Input und Output der
-Schritte.
+Schritte. Zukaufteile und Rohstoffe (Material ohne Herkunft) stehen unter einem
+aufgeklappten Produkt zusammengefasst in einem zugeklappten Eintrag
+**Zukaufteile und Rohstoffe**; ist eines davon der Bereich, ist er offen.
 
 Ist ein Material der Bereich, schaltet **Herkunft | Verwendung** um:
 
@@ -75,7 +77,9 @@ Ist ein Material der Bereich, schaltet **Herkunft | Verwendung** um:
   Kette.
 
 Die Material-Tabelle zeigt **für Produkt** und **Stufe** (0 = Endprodukt,
-1 = geht direkt ein, 2 = in eine Komponente …). Ein neues Material gibt es nur,
+1 = geht direkt ein, 2 = in eine Komponente …); beide sind auch **Facetten**
+über der Tabelle (eine Zeile mit zwei Produkten zählt bei beiden, „leer“ = in
+kein Produkt). Ein neues Material gibt es nur,
 wo die Materialnummer wechselt; ein reiner Zustandswechsel (kalibriert, frei)
 bleibt dasselbe Material. Ein Material, das kein Schritt erzeugt und das weder
 Rohstoff noch Zukaufteil ist, trägt ein rotes **!** – dort bricht die Herkunft ab.
@@ -185,7 +189,10 @@ einer Zelle mit „;“ trennen.
 Pro Typ gibt es ein **Standard**-Layout aus dem Modell: alle Eigenschaften,
 die direkten Beziehungen und der Ort- und Prozess-Kontext. Über **⋯ → Spalten
 wählen** Spalten ein- und ausblenden und ordnen, dazu **Sortieren** und
-**Gruppieren**. **Als neue Variante speichern** legt die Einstellung beim
+**Gruppieren**. Beim Material stehen im Dialog nur die Spalten für Prozessschritt
+und Prozess direkt; die übrigen (Dokument, Equipment, Medium, Parameter,
+Software) liegen zugeklappt unter **Weitere Spalten** – angehakte bleiben
+immer oben. **Als neue Variante speichern** legt die Einstellung beim
 Bestand ab (`layouts.json`), damit alle Nutzer sie sehen. Eine Variante kann
 **Vorgabe** für ihren Typ werden. Ein „*“ im Layout-Feld heißt: geändert, nicht
 gespeichert. **CSV** exportiert die Tabelle, wie sie zu sehen ist.

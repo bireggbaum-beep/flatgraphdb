@@ -58,6 +58,7 @@ button{cursor:default}
 .eintrag .pfeil{width:12px;color:var(--leise);font-size:9px;flex:none;text-align:center}
 .eintrag.kind{padding-left:30px;color:var(--gedimmt)}
 .eintrag.kind.an{color:var(--text)}
+.eintrag.enkel{padding-left:44px}
 .dazu{display:block;margin:2px 0 4px 26px;padding:0;border:0;background:none;color:var(--leise);font-size:11.5px}
 .dazu:hover{color:var(--akzent2);text-decoration:underline}
 /* Mitte */
@@ -439,7 +440,7 @@ function seite() {
     h += `<div class="eintrag an" data-anker="${esc(A.anker)}"><span class="nm">${esc(nameVon(A.anker))}</span><span class="zahl">${esc(kuerzel(typVon(A.anker)))}</span></div>`;
   BAEUME.forEach((b, bi) => {
     if (!A.baeume[bi]) return;
-    const {kinder, ohne} = A.baeume[bi];
+    const {kinder, ohne, zukauf = {}} = A.baeume[bi];
     const oben = (b.art ? Object.keys(kinder) : A.z.knoten.filter(k => k.typ === b.oben).map(k => k.ref)).sort((x, y) => vergleich(nameVon(x), nameVon(y)));
     const zu = A.abschnZu.has(b.titel);
     h += `<div class="abschn" data-abschn="${esc(b.titel)}"><span class="pfeil">${zu ? "▸" : "▾"}</span><span>${esc(b.titel)}</span><span class="zahl">${oben.length}</span></div>`;
@@ -450,7 +451,17 @@ function seite() {
       const auf = A.offen[o] ?? (A.anker === o || ki.includes(A.anker));
       A.aufJetzt[o] = auf;
       h += eintrag(o, nameVon(o), ki.length || "", "", ki.length ? (auf ? "▾" : "▸") : "");
-      if (auf) h += ki.map(u => eintrag(u, nameVon(u), "", "kind")).join("");
+      if (!auf) continue;
+      // Rohstoffe und Zukaufteile (Blätter) zusammengefasst unter den übrigen Komponenten, ab Werk zu:
+      // sie machen sonst den Baum lang, ohne dass man in ihnen nach Herkunft sucht
+      const blatt = new Set(zukauf[o] || []), bl = ki.filter(u => blatt.has(u));
+      h += ki.filter(u => !blatt.has(u)).map(u => eintrag(u, nameVon(u), "", "kind")).join("");
+      if (bl.length) {
+        const sk = "zukauf:" + o, ska = A.offen[sk] ?? bl.includes(A.anker);
+        A.aufJetzt[sk] = ska;
+        h += `<div class="eintrag kind" data-auf="${esc(sk)}"><span class="pfeil">${ska ? "▾" : "▸"}</span><span class="nm" style="color:var(--leise)">Zukaufteile und Rohstoffe</span><span class="zahl">${bl.length}</span></div>`;
+        if (ska) h += bl.map(u => eintrag(u, nameVon(u), "", "kind enkel")).join("");
+      }
     }
     if (ohne.length) {
       // je Baum, nicht je Typ: Organisation und Ort haben beide Equipment darunter
@@ -600,10 +611,19 @@ function typLeiste() {
   const weg = $("#ankerweg"); if (weg) weg.onclick = () => setzeAnker(null);
 }
 function auswahlFelder() { return felderVon(A.typ).filter(f => f.optionen); }
+// Facetten aus abgeleiteten Spalten (der Server markiert sie mit `facette`): Schlüssel ist der
+// Spalten-Key („x:stufe“), damit sie nicht mit Feldnamen kollidieren; ein Wert je Listeneintrag.
+const facettenSpalten = () => (A.tab?.spalten || []).filter(s => s.facette);
+function facettenWerte(ref, key) {
+  const l = A.tab?.werte?.[ref]?.[key] || [];
+  return l.length ? l : [""];
+}
 function passt(ref, ohne, sp) {
   // Suche und Facetten; `ohne` lässt eine Facette weg (für ihre eigenen Zahlen)
+  const abg = new Set(facettenSpalten().map(x => x.key));
   for (const [f, werte] of Object.entries(A.facetten)) {
     if (f === ohne || !werte.size) continue;
+    if (abg.has(f)) { if (!facettenWerte(ref, f).some(w => werte.has(w))) return false; continue; }
     const v = A.N[ref]?.felder?.[f];
     if (!werte.has(v === undefined || v === "" ? "" : String(v))) return false;
   }
@@ -614,8 +634,8 @@ function passt(ref, ohne, sp) {
   return true;
 }
 function facettenLeiste() {
-  const el = $("#facetten"), felder = auswahlFelder(), zeilen = A.tab?.zeilen || [], sp = sichtbareSpalten();
-  if (!felder.length || !zeilen.length) { el.hidden = true; return; }
+  const el = $("#facetten"), felder = auswahlFelder(), abgl = facettenSpalten(), zeilen = A.tab?.zeilen || [], sp = sichtbareSpalten();
+  if (!(felder.length || abgl.length) || !zeilen.length) { el.hidden = true; return; }
   let h = "";
   for (const f of felder) {
     const zahl = {};
@@ -625,6 +645,15 @@ function facettenLeiste() {
     const an = A.facetten[f.name] || new Set();
     h += `<span class="etikett" style="margin-left:6px">${esc(f.titel || f.name)}</span>` + werte.map(w =>
       `<span class="chip${an.has(w) ? " an" : ""}" data-f="${esc(f.name)}" data-w="${esc(w)}">${w === "" ? "leer" : esc(w)} <i>${zahl[w]}</i></span>`).join("");
+  }
+  for (const c of abgl) {
+    const zahl = {};
+    for (const r of zeilen) if (passt(r, c.key, sp)) for (const w of new Set(facettenWerte(r, c.key))) zahl[w] = (zahl[w] || 0) + 1;
+    const werte = Object.keys(zahl).sort((a, b) => a === "" ? 1 : b === "" ? -1 : c.text ? (+a - +b) || vergleich(a, b) : vergleich(nameVon(a), nameVon(b)));
+    if (!werte.length) continue;
+    const an = A.facetten[c.key] || new Set();
+    h += `<span class="etikett" style="margin-left:6px">${esc(c.titel)}</span>` + werte.map(w =>
+      `<span class="chip${an.has(w) ? " an" : ""}" data-f="${esc(c.key)}" data-w="${esc(w)}">${w === "" ? "leer" : esc(c.text ? w : nameVon(w))} <i>${zahl[w]}</i></span>`).join("");
   }
   el.hidden = false; el.innerHTML = h;
   el.querySelectorAll("[data-f]").forEach(c => c.onclick = () => {
@@ -776,7 +805,10 @@ $("#tafel").addEventListener("click", ev => {
 function fuss() {
   // Statusleiste: Bereich, Zeilen, Auswahl, aktive Filter, Bestand und Datenstand
   const n = (A.sichtbar || sichtbareZeilen()).length, alle = A.tab?.zeilen?.length || 0;
-  const filter = [...Object.entries(A.facetten).filter(([, w]) => w.size).map(([f, w]) => `${feldTitel(A.typ, f)} = ${[...w].map(x => x || "leer").join(" | ")}`),
+  const filter = [...Object.entries(A.facetten).filter(([, w]) => w.size).map(([f, w]) => {
+    const c = facettenSpalten().find(x => x.key === f);   // abgeleitete Facette: Titel der Spalte, Produkte als Namen
+    return `${c ? c.titel : feldTitel(A.typ, f)} = ${[...w].map(x => x ? (c && !c.text ? nameVon(x) : x) : "leer").join(" | ")}`;
+  }),
                   ...(A.suche.trim() ? [`Suche „${A.suche.trim()}“`] : [])];
   $("#status").innerHTML = `<span>${A.anker ? `Bereich: ${esc(nameVon(A.anker))}${A.fluss ? ` (${A.fluss === "herkunft" ? "Herkunft" : "Verwendung"})` : ""}` : "Alle Objekte"}</span>` +
     `<span>${n}${n !== alle ? " von " + alle : ""} ${esc(A.typ)}</span>` + (A.auswahl.size ? `<span>${A.auswahl.size} ausgewählt</span>` : "") +
@@ -798,17 +830,30 @@ function spaltenDialog() {
   const L = lay(), alle = spaltenAlle();
   let reihe = [...L.spalten.filter(k => alle.some(s => s.key === k)), ...alle.map(s => s.key).filter(k => !L.spalten.includes(k))];
   const an = new Set(L.spalten);
+  // `weitere` (Server, `spaltenwahl`): zugeklappt, solange nicht angehakt — gespeicherte Layouts verlieren nichts
+  const weitere = k => !!alle.find(x => x.key === k)?.abg?.weitere && !an.has(k);
+  let weitAuf = false;
   const s = dialog(`<h3>Spalten für ${esc(A.typ)}</h3><div id="spl"></div>
     <div class="unten"><button class="k" data-x>Abbrechen</button><button class="k-neu" data-ok>Übernehmen</button></div>`);
   const male = () => {
-    s.querySelector("#spl").innerHTML = reihe.map((k, i) => {
+    const zeile = (k, i) => {
       const sp = alle.find(x => x.key === k);
       return `<div class="spl"><input type="checkbox" data-k="${esc(k)}"${an.has(k) ? " checked" : ""}><span>${esc(sp.titel)}</span>` +
         `<small>${sp.abg ? esc(sp.abg.weg) : "Feld"}</small><button data-hoch="${i}" title="nach oben">↑</button><button data-runter="${i}" title="nach unten">↓</button></div>`;
-    }).join("");
+    };
+    const rest = reihe.map((k, i) => [k, i]).filter(([k]) => weitere(k));
+    s.querySelector("#spl").innerHTML = reihe.map((k, i) => weitere(k) ? "" : zeile(k, i)).join("") +
+      (rest.length ? `<div class="spl" data-weit style="cursor:pointer"><span>Weitere Spalten (${rest.length}) ${weitAuf ? "▾" : "▸"}</span></div>` +
+        (weitAuf ? rest.map(([k, i]) => zeile(k, i)).join("") : "") : "");
+    const w = s.querySelector("[data-weit]"); if (w) w.onclick = () => { weitAuf = !weitAuf; male(); };
     s.querySelectorAll("[data-k]").forEach(c => c.onchange = () => c.checked ? an.add(c.dataset.k) : an.delete(c.dataset.k));
-    s.querySelectorAll("[data-hoch]").forEach(b => b.onclick = () => { const i = +b.dataset.hoch; if (i) { [reihe[i - 1], reihe[i]] = [reihe[i], reihe[i - 1]]; male(); } });
-    s.querySelectorAll("[data-runter]").forEach(b => b.onclick = () => { const i = +b.dataset.runter; if (i < reihe.length - 1) { [reihe[i + 1], reihe[i]] = [reihe[i], reihe[i + 1]]; male(); } });
+    s.querySelectorAll("[data-hoch]").forEach(b => b.onclick = () => { const i = +b.dataset.hoch; 
+      // mit dem nächsten sichtbaren Nachbarn tauschen, sonst scheint der Pfeil bei zugeklappten Weiteren nichts zu tun
+      let j = i - 1; while (j >= 0 && weitere(reihe[j]) && !weitAuf) j--;
+      if (j >= 0) { [reihe[j], reihe[i]] = [reihe[i], reihe[j]]; male(); } });
+    s.querySelectorAll("[data-runter]").forEach(b => b.onclick = () => { const i = +b.dataset.runter; 
+      let j = i + 1; while (j < reihe.length && weitere(reihe[j]) && !weitAuf) j++;
+      if (j < reihe.length) { [reihe[j], reihe[i]] = [reihe[i], reihe[j]]; male(); } });
   };
   male();
   s.querySelector("[data-ok]").onclick = () => {

@@ -83,7 +83,14 @@ beim Verknüpfen verlangt. Wer ohne diese Prüfung arbeiten will:
   verkettet; `grob` („Plant führt aus Prozess“) gilt nur, wenn es keinen gleich
   kurzen feinen Weg gibt — am Prozess beteiligt ist ein Equipment, das einen
   seiner Schritte ausführt; `kontext` (Raum, Plant, Prozess, Prozessschritt)
-  erscheint in der Tabelle ab Werk als Spalte, auch zwei Schritte entfernt.
+  erscheint in der Tabelle ab Werk als Spalte, auch zwei Schritte entfernt;
+  `spaltenwahl` (`{"Material": ["Prozessschritt", "Prozess"]}`) nennt je Typ die
+  Zieltypen, deren abgeleitete Spalten der Dialog „Spalten …“ direkt anbietet —
+  die übrigen kommen vom Server mit `weitere` und stehen zugeklappt darunter
+  (Inhalt, Standardlayout und Inspektor ändern sich nicht); Typen ohne Eintrag
+  zeigen alle. Facetten aus abgeleiteten Spalten (für Produkt, Stufe) markiert
+  der Server mit `facette`; `produktbaum()` liefert je Produkt `zukauf`
+  (Blatt-Material nach `fluss.blatt`).
 - `python editor/beispiel.py --bestand editor/bestand_beispiel` baut einen
   Beispielbestand: Fertigung eines Teststreifens über Chemlabor, Siebdruck
   (Ag/Carbon), Dispensieren, Trocknungen, Montage auf anderer Plant und QC
