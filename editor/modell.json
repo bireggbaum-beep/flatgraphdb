@@ -159,7 +159,7 @@
                 "Funktionsbereich (zB. Labor, QC)",
                 "Einzelplatz"
               ],
-              "title": "Type"
+              "title": "Typ"
             },
             "PlantGXP": {
               "type": "string",
@@ -386,7 +386,7 @@
                 "Water Systems",
                 "HVAC / Cleanroom Air"
               ],
-              "title": "Type"
+              "title": "Typ"
             },
             "MediumGXP": {
               "type": "string",
@@ -635,7 +635,7 @@
             },
             "ParameterAcceptanceRange": {
               "type": "string",
-              "title": "Tolerance"
+              "title": "Toleranz"
             },
             "ParameterUnit": {
               "type": "string",

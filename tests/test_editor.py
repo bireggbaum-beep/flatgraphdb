@@ -441,6 +441,9 @@ PDF_ATTR = {  # Typ: {Eigenschaft: (Beschriftung, Auswahlwerte oder None)}
                   "ParameterControlType": ("Kontrollart", ["Closed Loop", "Logged"])}}
 # Ergänzung (04.12.2026): Qualifizierungsstatus aus SAP am Equipment
 PDF_ATTR["Equipment"]["EquipmentQualificationStatus"] = ("Qualifizierungsstatus", ["PROD", "INIT"])
+# Deutsche Titel statt der englischen aus dem PDF (04.12.2026)
+for _t, _f, _neu in (("Parameter", "ParameterAcceptanceRange", "Toleranz"), ("Plant", "PlantType", "Typ"), ("Medium", "MediumType", "Typ")):
+    PDF_ATTR[_t][_f] = (_neu, PDF_ATTR[_t][_f][1])
 # Änderung (04.12.2026): der Schritttyp steht am Schritt, nicht mehr am Pfeil zum Nachfolger
 PDF_ATTR["Prozessschritt"]["ProcessstepType"] = ("Schritttyp", ["Fertigungsschritt", "Prüfung / IPC (Gate)", "Lagerung / Wartezeit", "Freigabe"])
 ist_attr = {t: {f["name"]: (f["titel"], f["optionen"]) for f in mm.typen[t]["felder"]} for t in mm.typen}
@@ -577,8 +580,12 @@ sp_pl = {s["titel"]: s for s in e.spalten("Plant")}
 check("Spalten: der Raum einer Plant kommt über ihre Equipments und ist ab Werk sichtbar",
       [x["typ"] for x in sp_pl["Raum"]["pfad"]] == ["Equipment", "Raum"] and sp_pl["Raum"]["standard"]
       and [x["typ"] for x in sp_eq["Raum"]["pfad"]] == ["Raum"])
-check("Spalten: Material als Input und als Output sind zwei Spalten, keine vermischte",
-      {"Material (benötigt Input)", "Material (erzeugt Output)"} <= set(sp_eq) and "Material" not in sp_eq, str(sorted(sp_eq)))
+check("Spalten: Material als Input und als Output sind zwei Spalten in Klartext, keine vermischte",
+      {"Input-Material", "Output-Material"} <= set(sp_eq) and "Material" not in sp_eq, str(sorted(sp_eq)))
+sp_mat = {s["titel"] for s in e.spalten("Material")}
+check("Spalten: beim Material heisst es „verwendet in“ und „entsteht in“, nicht Modellsprache",
+      {"Prozess (Verwendung)", "Prozess (Herkunft)", "verwendet in Prozessschritt", "entsteht in Prozessschritt"} <= sp_mat
+      and not any(t.startswith(("verwendet in Dokument", "entsteht in Dokument")) for t in sp_mat), str(sorted(sp_mat)))
 check("Spalten: Vorgänger und Nachfolger eines Schritts sind getrennte Spalten",
       sorted(s["pfad"][0]["richtung"] for s in e.spalten("Prozessschritt") if s["typ"] == "Prozessschritt") == ["aus", "ein"])
 tb = e.tabelle(O["p_elek"], "Parameter")

@@ -44,7 +44,7 @@ ist ein Equipment, das einen seiner Schritte ausführt.
 | Equipments im Montageraum | Ort › *Montageraum* | Equipment | – |
 | Materialien im Prozess | Prozesse › *Materialvorbereitung Reagenz* | Material | Spalten Input / Output am Schritt |
 | Equipment ohne Dokument | Alle Objekte | Equipment | Gruppieren nach Dokument → „(keine)“ |
-| Was hängt an diesem CPP? | – | – | Zeile anklicken: Inspektor zeigt Zusammenhang und Beziehungen |
+| Was hängt an diesem CPP? | – | – | Zeile anklicken: rechts stehen „Gehört zu“, Eigenschaften und Beziehungen |
 | Was betrifft ein Ausfall von Gerät X? | X öffnen → **Als Bereich →** | Prozessschritt oder Prozess | – |
 | Was betrifft eine Änderung an Software oder Medium? | z. B. *Dispenser-Steuerung* → Als Bereich → | Prozessschritt, Prozess, Parameter | auch über das gesteuerte bzw. versorgte Equipment |
 | Welche Geräte sind noch nicht freigegeben (SAP INIT)? | Alle Objekte | Equipment | Facette Qualifizierungsstatus = INIT |
@@ -158,7 +158,35 @@ Bestand ab (`layouts.json`), damit alle Nutzer sie sehen. Eine Variante kann
 **Vorgabe** für ihren Typ werden. Ein „*“ im Layout-Feld heißt: geändert, nicht
 gespeichert. **CSV** exportiert die Tabelle, wie sie zu sehen ist.
 
+## Bedienung wie am Desktop
+
+- **Aufbau:** oben die Werkzeugleiste, links der Baum (Abschnitte Produkte,
+  Ort, Prozesse lassen sich zuklappen), in der Mitte die Adresszeile
+  (Bereich, Umschalter Tabelle | Ablauf bzw. Herkunft | Verwendung), darunter
+  die Reiter je Typ (ausgegraut: im Bereich nicht vorhanden) und die Tabelle,
+  rechts die Eigenschaften, unten die Statusleiste (Bereich, Zeilen, Auswahl,
+  aktive Filter, Datenstand).
+- **Breiten ziehen:** die Trennlinien zwischen Baum, Tabelle und Eigenschaften;
+  Spaltenbreiten am rechten Rand eines Spaltenkopfs. Gezogene Spaltenbreiten
+  speichert eine Layout-Variante mit.
+- **Rechtsklick** auf eine Zeile: Eigenschaften, Als Bereich, Zuordnen zu …,
+  Feld setzen …, Kopieren, Löschen — für die ganze Auswahl, wenn die Zeile
+  dazugehört. Rechtsklick im Baum oder auf eine Karte im Ablauf: Eigenschaften,
+  Als Bereich.
+- **Eigenschaften** rechts als Raster Feld | Wert; Abschnitte (Gehört zu,
+  Eigenschaften, Beziehungen, Über mehrere Schritte, Notiz) lassen sich
+  zuklappen. Wechselt der Bereich, zeigen die Eigenschaften den Bereich selbst.
+
 ## Tasten
 
-Strg K: Suche nach Name oder Nummer (Equipment-, Materialnummer …; filtert die Tabelle und findet Objekte im ganzen Bestand, Enter öffnet den ersten Treffer – bei einer genauen Nummer genau dieses Objekt, dann „Als Bereich →“) ·
-↑ ↓ oder j k: nächste Zeile · Esc: Auswahl aufheben, dann Inspektor leeren.
+| Taste | Wirkung |
+|---|---|
+| Strg K | Suche nach Name oder Nummer (Equipment-, Materialnummer …); Enter öffnet den ersten Treffer, bei einer genauen Nummer genau dieses Objekt |
+| ↑ ↓ (oder j k) | nächste Zeile |
+| Enter | Eigenschaften einblenden |
+| F2 | Umbenennen |
+| Entf | Auswahl (oder die aktuelle Zeile) löschen, mit Rückgängig |
+| Strg C | Auswahl als Tabelle kopieren, direkt in Excel einfügbar |
+| Strg A | alle sichtbaren Zeilen auswählen |
+| Strg V | (ausserhalb eines Eingabefelds) kopierte Tabelle importieren |
+| Esc | Auswahl aufheben, dann Eigenschaften leeren |

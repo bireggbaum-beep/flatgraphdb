@@ -122,6 +122,7 @@ class Modell:
             art_merken(a)
         self.arten = list(gesehen.values())
         self.hubs, self.einzeln, self.grob, self.kontext, self.fluss = [], [], set(), [], None
+        self.beschriftung = {}
         self.regeln, self.kantenfelder = [], {}      # Regel: von, art, nach; Art -> [Attribut]
         for von, art, nach, attr in paare:
             art = self.kanon_art(art)
@@ -155,6 +156,8 @@ class Modell:
         self.grob = {paare[x] for x in daten.get("grob", []) if x in paare}
         fehler += [x for x in daten.get("grob", []) if x not in paare]
         self.kontext = [t for t in (self.kanon_typ(x) for x in daten.get("kontext", [])) if t]
+        self.beschriftung = {a: v for a, v in ((self.kanon_art(x), v) for x, v in daten.get("beschriftung", {}).items()) if a}
+        fehler += [x for x in daten.get("beschriftung", {}) if not self.kanon_art(x)]
         f = daten.get("fluss")
         if f:
             arten = {k: self.kanon_art(f.get(k, "")) for k in ("input", "output", "folge")}
@@ -594,21 +597,32 @@ class Editor:
         (`kontext` in regeln.json) — der Raum eines Equipments über die Plant."""
         def art_kurz(s):
             return ("← " if s["richtung"] == "ein" else "") + re.sub(r"\s*\(\d+:\w+\)", "", s["art"])
+        def klartext(p, ziel, i):
+            # direkte Beziehung („verwendet in Prozessschritt“) oder erster Schritt eines längeren Wegs („Prozess (Verwendung)“)
+            schluessel = p[i]["richtung"] + ("" if len(p) == 1 or i == len(p) - 1 or i == -1 else "_weiter")
+            vorlage = self.modell.beschriftung.get(p[i]["art"], {}).get(schluessel)
+            return vorlage.format(typ=ziel) if vorlage else None
         ergebnis = []
         for ziel, wege in sorted(self.kurze_wege(typ, max_hops).items()):
-            zusatz = [""] * len(wege)
+            zusatz, titel = [""] * len(wege), None
             if len(wege) > 1:
+                # Klartext aus regeln.json („verwendet in Prozess“), wenn er die Wege unterscheidet
+                for i in (0, -1):
+                    kandidat = [klartext(p, ziel, i) for p in wege]
+                    if all(kandidat) and len(set(kandidat)) == len(wege):
+                        titel = kandidat
+                        break
                 for kandidat in ([art_kurz(p[-1]) for p in wege],
-                                 [art_kurz(p[0]) for p in wege],
                                  [f"über {p[-2]['typ']}" if len(p) > 1 else art_kurz(p[-1]) for p in wege],
+                                 [art_kurz(p[0]) for p in wege],
                                  [" ".join(art_kurz(s) for s in p) for p in wege]):
                     if len(set(kandidat)) == len(wege):
                         zusatz = kandidat
                         break
-            for p, z in zip(wege, zusatz):
+            for n, (p, z) in enumerate(zip(wege, zusatz)):
                 ergebnis.append({
                     "key": "|".join(f"{s['richtung']}:{s['art']}:{s['typ']}" for s in p),
-                    "titel": f"{ziel} ({z})" if z else ziel, "typ": ziel, "pfad": p,
+                    "titel": titel[n] if titel else f"{ziel} ({z})" if z else ziel, "typ": ziel, "pfad": p,
                     "weg": " ".join(f"{'←' if s['richtung'] == 'ein' else '→'} {s['art']} {'←' if s['richtung'] == 'ein' else '→'} {s['typ']}" for s in p),
                     "standard": len(p) == 1 or ziel in self.modell.kontext})
         return ergebnis
@@ -660,7 +674,7 @@ class Editor:
             if eintrag["vorgabe"] == name:
                 eintrag["vorgabe"] = None
         else:
-            eintrag["varianten"][name] = {k: layout.get(k) for k in ("spalten", "sort", "absteigend", "gruppe")}
+            eintrag["varianten"][name] = {k: layout.get(k) for k in ("spalten", "sort", "absteigend", "gruppe", "breiten")}
             if vorgabe:
                 eintrag["vorgabe"] = name
         _schreibe_json(self._layoutdatei, alle)
