@@ -26,7 +26,7 @@
     "output": "erzeugt Output",
     "folge": "führt zu Nachfolger (0:n)",
     "folge_nicht": [
-      "Schleifen-Knoten (Loop)"
+      "Schleife (Rückführung)"
     ],
     "produkt": {
       "feld": "MaterialType",

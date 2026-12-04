@@ -185,29 +185,29 @@ check("Modell: „Steht in“ wird als „steht in“ gespeichert und angezeigt"
 s1, _ = e.knoten_anlegen("Prozessschritt", "Waschen")
 s2, _ = e.knoten_anlegen("Prozessschritt", "Trocknen")
 NACH = "führt zu Nachfolger (0:n)"
-e.kante_anlegen(s1, s2, NACH, felder={"ProcessstepType": "Wartezeit / Haltezeit"})
+e.kante_anlegen(s1, s2, NACH, felder={"TransitionType": "Wartezeit / Haltezeit"})
 kk = next(k for k in e.zustand()["kanten"] if k["art"] == NACH)
 check("Kanten-Attribut: Art mit Klammern wird original angezeigt, Attribut gespeichert",
-      kk["felder"] == {"ProcessstepType": "Wartezeit / Haltezeit"}, str(kk))
+      kk["felder"] == {"TransitionType": "Wartezeit / Haltezeit"}, str(kk))
 dk, _ = e.knoten_anlegen("Dokument", "Spez")
 try:
-    e.kante_anlegen(dk, eq, "gehört zu", felder={"ProcessstepType": "Standard-Fertigungsschritt"})
+    e.kante_anlegen(dk, eq, "gehört zu", felder={"TransitionType": "Normal"})
     check("Kanten-Attribut: an der falschen Art wird abgelehnt", False)
 except Fehler as f:
     check("Kanten-Attribut: an der falschen Art wird abgelehnt (das Paar selbst ist erlaubt)",
           "kein Attribut" in str(f), str(f))
-check("Kanten-Attribut: das Modell nennt ProcessstepType als Pflicht der Nachfolger-Kante",
-      m.kantenfelder[NACH][0]["pflicht"] is True)
+check("Kanten-Attribut: der Übergang zum Nachfolger ist freiwillig (der Schritttyp steht am Schritt)",
+      m.kantenfelder[NACH][0]["name"] == "TransitionType" and m.kantenfelder[NACH][0]["pflicht"] is False)
 try:
-    e.kante_aendern(kk["id"], {"ProcessstepType": "irgendwas"})
+    e.kante_aendern(kk["id"], {"TransitionType": "irgendwas"})
     check("Kanten-Attribut: Wert ausserhalb der Auswahl wird abgelehnt", False)
 except Fehler:
     check("Kanten-Attribut: Wert ausserhalb der Auswahl wird abgelehnt", True)
-e.kante_aendern(kk["id"], {"ProcessstepType": "Gate / In-Process Control (IPC)"})
+e.kante_aendern(kk["id"], {"TransitionType": "Schleife (Rückführung)"})
 k2 = [k for k in e.zustand()["kanten"] if k["art"] == NACH]
 check("Kanten-Attribut ändern: gleiche Enden, neuer Wert, genau eine Kante",
       len(k2) == 1 and (k2[0]["von"], k2[0]["nach"]) == (s1, s2)
-      and k2[0]["felder"] == {"ProcessstepType": "Gate / In-Process Control (IPC)"})
+      and k2[0]["felder"] == {"TransitionType": "Schleife (Rückführung)"})
 
 pl2, _ = e.knoten_anlegen("Equipment", "Zweites Gerät")
 e.einhaengen(r1, pl2, "steht in")
@@ -441,12 +441,14 @@ PDF_ATTR = {  # Typ: {Eigenschaft: (Beschriftung, Auswahlwerte oder None)}
                   "ParameterControlType": ("Kontrollart", ["Closed Loop", "Logged"])}}
 # Ergänzung (04.12.2026): Qualifizierungsstatus aus SAP am Equipment
 PDF_ATTR["Equipment"]["EquipmentQualificationStatus"] = ("Qualifizierungsstatus", ["PROD", "INIT"])
+# Änderung (04.12.2026): der Schritttyp steht am Schritt, nicht mehr am Pfeil zum Nachfolger
+PDF_ATTR["Prozessschritt"]["ProcessstepType"] = ("Schritttyp", ["Fertigungsschritt", "Prüfung / IPC (Gate)", "Lagerung / Wartezeit", "Freigabe"])
 ist_attr = {t: {f["name"]: (f["titel"], f["optionen"]) for f in mm.typen[t]["felder"]} for t in mm.typen}
 check("Referenz-PDF: alle Eigenschaften mit Beschriftung und Auswahlwerten stimmen mit dem Datenmodell überein",
       ist_attr == PDF_ATTR, str([t for t in PDF_ATTR if ist_attr.get(t) != PDF_ATTR[t]]))
-check("Referenz-PDF: die Einheit ist Auswahl oder freier Text, der Nachfolger-Typ ein Kanten-Attribut „Typ“",
+check("Referenz-PDF: die Einheit ist Auswahl oder freier Text; am Nachfolger-Pfeil nur noch der Übergang",
       next(f for f in mm.typen["Parameter"]["felder"] if f["name"] == "ParameterUnit")["freitext"] is True
-      and mm.kantenfelder["führt zu Nachfolger (0:n)"][0]["titel"] == "Typ")
+      and [f["titel"] for f in mm.kantenfelder["führt zu Nachfolger (0:n)"]] == ["Übergang"])
 W7 = tempfile.mkdtemp(prefix="editor_test_")
 e = Editor(os.path.join(W7, "b"), mm)
 O = bsp.bauen(e)
@@ -692,9 +694,62 @@ try:
 except Fehler as f:
     check("Import: ohne ID-Spalte geht es nicht", "EquipmentID" in str(f), str(f))
 
+# --- Ablauf eines Prozesses ---
+ab = e.ablauf(O["p_o2"])
+check("Ablauf: Reihenfolge entlang der Pfeile, Start und Ende erkannt",
+      [k["name"] for k in ab["knoten"]][:3] == ["DMC Code auf BG Oberteil lasern", "BG Oberteil entladen", "O2-Spot dispensieren"]
+      and ab["knoten"][0]["start"] and ab["knoten"][-1]["ende"] and not any(k["start"] for k in ab["knoten"][1:]))
+check("Ablauf: Vorgänger und Nachfolger aus anderen Prozessen (Sensorlösung davor, Kalibrierung und Montage danach)",
+      sorted((f["richtung"], f["prozess"][0]) for f in ab["fremd"]) == [("nach", "Endmontage Analysator"), ("nach", "O2-Kalibrierung"), ("vor", "Sensorlösung O2 herstellen")])
+ae = e.ablauf(O["p_elek"])
+check("Ablauf: die Schleife zählt nicht für die Reihenfolge (Siebdruck Ag bleibt Start)",
+      ae["knoten"][0]["ref"] == O["s_ag"] and ae["knoten"][0]["start"])
+rl = e.ablauf_speichern(O["p_elek"], ae["zeilen"], probe=False)
+check("Ablauf: die Liste unverändert zurückgeschrieben ändert nichts, auch nicht Schleife und Übergang in den nächsten Prozess",
+      (rl["neu"], rl["geaendert"], rl["fehler"], rl["gleich"]) == ([], [], [], 7)
+      and (O["s_ag"], "Schleife (Rückführung)") in e._nachfolger(O["s_ipc"]) and (O["s_lam"], "Normal") in e._nachfolger(O["s_vak"]), str(rl))
+z2 = [dict(z) for z in ab["zeilen"]]
+z2.insert(2, {"name": "Plasmabehandlung", "typ": "Fertigungsschritt", "equipment": "Plasmagerät PG-1", "input": "", "output": "", "nachfolger": "", "uebergang": ""})
+pr2 = e.ablauf_speichern(O["p_o2"], z2, probe=True)
+check("Ablauf: Probelauf nennt neuen Schritt und neues Equipment, ändert aber nichts",
+      pr2["neu"] == ["Plasmabehandlung"] and pr2["neue_ziele"] == {"Equipment": ["Plasmagerät PG-1"]} and "BG Oberteil entladen" in pr2["geaendert"]
+      and not any(k["name"] == "Plasmabehandlung" for k in e.zustand()["knoten"]), str(pr2))
+ue2 = e.ablauf_speichern(O["p_o2"], z2, probe=False)
+plas = next(k["ref"] for k in e.zustand()["knoten"] if k["name"] == "Plasmabehandlung")
+check("Ablauf: eingefügte Zeile hängt sich zwischen ihre Nachbarn, gehört zum Prozess, Equipment führt sie aus",
+      ue2["uebernommen"] and [z for z, _ in e._nachfolger(O["x_ent"])] == [plas] and [z for z, _ in e._nachfolger(plas)] == [O["x_spot"]]
+      and O["p_o2"] in e.db.get_connected(plas, "out", e._art_b("ist Teil von"))
+      and len(e.db.get_connected(plas, "in", e._art_b("führt aus"))) == 1)
+z3 = [z for z in e.ablauf(O["p_o2"])["zeilen"] if z["name"] != "Plasmabehandlung"]
+ue3 = e.ablauf_speichern(O["p_o2"], z3, probe=False)
+check("Ablauf: eine gestrichene Zeile wird gemeldet, der Schritt bleibt, die Kette schliesst sich wieder",
+      len(ue3["warnungen"]) == 1 and "Plasmabehandlung" in ue3["warnungen"][0] and e.db.get_node(plas) is not None
+      and [z for z, _ in e._nachfolger(O["x_ent"])] == [O["x_spot"]], str(ue3))
+vorher_k = len(e.zustand()["kanten"])
+f1 = e.ablauf_speichern(O["p_o2"], z3[:1] + [dict(z3[1], nachfolger="Gibt es nicht")] + z3[2:], probe=False)
+f2 = e.ablauf_speichern(O["p_o2"], z3 + [dict(z3[0])], probe=False)
+check("Ablauf: unbekannter Nachfolger oder doppelte Zeile -> Fehler mit Zeile, nichts übernommen",
+      not f1["uebernommen"] and f1["fehler"][0]["zeile"] == 2 and not f2["uebernommen"] and "mehrfach" in f2["fehler"][0]["text"]
+      and len(e.zustand()["kanten"]) == vorher_k, str((f1["fehler"], f2["fehler"])))
+
+# --- Umstellung alter Bestände: Schritttyp vom Pfeil an den Schritt ---
+ua, _ = e.knoten_anlegen("Prozessschritt", "Alt Prüfen")
+ub, _ = e.knoten_anlegen("Prozessschritt", "Alt Weiter")
+uc, _ = e.knoten_anlegen("Prozessschritt", "Alt Zurück")
+e.db.create_edge(ua, ub, e._art_b(NACH), meta={"ProcessstepType": "Gate / In-Process Control (IPC)"})
+e.db.create_edge(ub, uc, e._art_b(NACH), meta={"ProcessstepType": "Wartezeit / Haltezeit"})
+e.db.create_edge(uc, ua, e._art_b(NACH), meta={"ProcessstepType": "Schleifen-Knoten (Loop)"})
+n_um = e.schritttyp_umstellen()
+uk = {(k["von"], k["nach"]): k["felder"] for k in e.zustand()["kanten"] if k["von"] in (ua, ub, uc)}
+check("Umstellung: Gate am Pfeil wird Schritttyp des Schritts davor, der Pfeil behält nur den Übergang",
+      n_um == 3 and e.db.get_node(ua)["ProcessstepType"] == "Prüfung / IPC (Gate)" and not e.db.get_node(ub).get("ProcessstepType")
+      and uk == {(ua, ub): {"TransitionType": "Normal"}, (ub, uc): {"TransitionType": "Wartezeit / Haltezeit"},
+                 (uc, ua): {"TransitionType": "Schleife (Rückführung)"}}, str((n_um, uk)))
+check("Umstellung: ein zweiter Lauf ändert nichts", e.schritttyp_umstellen() == 0)
+
 sa, _ = e.knoten_anlegen("Prozessschritt", "Testschritt A")
 sb, _ = e.knoten_anlegen("Prozessschritt", "Testschritt B")
-e.verknuepfe(sa, sb, "führt zu Nachfolger (0:n)", "ein", {"ProcessstepType": "Standard-Fertigungsschritt"})
+e.verknuepfe(sa, sb, "führt zu Nachfolger (0:n)", "ein", {"TransitionType": "Normal"})
 check("Verknüpfen: bei einer Selbstbeziehung bleibt die verlangte Richtung (Vorgänger eintragen)",
       e.db.get_connected(sb, "out", target_collection="Prozessschritt") == [sa] and e.db.get_connected(sa, "out") == [])
 e.schliessen()

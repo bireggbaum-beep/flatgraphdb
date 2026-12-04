@@ -19,8 +19,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from editor import Editor, Modell, HIER  # noqa: E402
 
-STD, GATE, WARTE, LOOP = ("Standard-Fertigungsschritt", "Gate / In-Process Control (IPC)",
-                          "Wartezeit / Haltezeit", "Schleifen-Knoten (Loop)")
+# Übergang zum Nachfolger (am Pfeil) und Schritttyp (am Schritt)
+STD, WARTE, LOOP = "Normal", "Wartezeit / Haltezeit", "Schleife (Rückführung)"
+PRUEF, LAGER, FREI = "Prüfung / IPC (Gate)", "Lagerung / Wartezeit", "Freigabe"
+SCHRITTTYP = {"s_visk": PRUEF, "s_ipc": PRUEF, "s_kuehl": LAGER, "s_sicht": PRUEF, "s_mess": PRUEF, "s_stab": LAGER,
+              "s_frei": FREI, "x_aoi": PRUEF, "x_kal": PRUEF, "x_fp": PRUEF, "x_lag": LAGER, "x_fre": FREI}
 
 
 def bauen(ed):
@@ -108,7 +111,7 @@ def bauen(ed):
           ("s_sicht", "Sichtprüfung", "p_qc", "ms01"), ("s_mess", "Elektrochemische Messung", "p_qc", "ps01"),
           ("s_stab", "Stabilitätslagerung", "p_qc", "kl01"), ("s_frei", "Chargenfreigabe", "p_qc", None)]
     for i, (k, n, p, e_) in enumerate(st, 1):
-        o(k, "Prozessschritt", n, ProcessstepID=f"PS-{i:03d}")
+        o(k, "Prozessschritt", n, ProcessstepID=f"PS-{i:03d}", ProcessstepType=SCHRITTTYP.get(k, "Fertigungsschritt"))
         v(k, "ist Teil von", p)
         if e_:
             v(e_, "führt aus", k)
@@ -116,13 +119,13 @@ def bauen(ed):
         v(sw, "unterstützt", s_)
     for s_, m_ in [("s_ag", "hvac8"), ("s_trag", "hvac8"), ("s_trcarb", "hvac8"), ("s_disp", "hvac7"), ("s_vak", "stickstoff"), ("s_ansatz", "reinstw"), ("s_lam", "hvac7")]:
         v(s_, "verwendet", m_)
-    folge = [("s_waege", "s_ansatz", STD), ("s_ansatz", "s_visk", STD), ("s_visk", "s_kuehl", GATE), ("s_kuehl", "s_disp", WARTE),
+    folge = [("s_waege", "s_ansatz", STD), ("s_ansatz", "s_visk", STD), ("s_visk", "s_kuehl", STD), ("s_kuehl", "s_disp", WARTE),
              ("s_ag", "s_trag", STD), ("s_trag", "s_carb", STD), ("s_carb", "s_trcarb", STD), ("s_trcarb", "s_ipc", STD),
-             ("s_ipc", "s_disp", GATE), ("s_ipc", "s_ag", LOOP), ("s_disp", "s_vak", STD), ("s_vak", "s_lam", STD),
+             ("s_ipc", "s_disp", STD), ("s_ipc", "s_ag", LOOP), ("s_disp", "s_vak", STD), ("s_vak", "s_lam", STD),
              ("s_lam", "s_schn", STD), ("s_schn", "s_kon", STD), ("s_kon", "s_sicht", STD), ("s_sicht", "s_mess", STD),
              ("s_mess", "s_stab", STD), ("s_stab", "s_frei", WARTE)]
     for a, b, t in folge:
-        v(a, "führt zu Nachfolger (0:n)", b, ProcessstepType=t)
+        v(a, "führt zu Nachfolger (0:n)", b, TransitionType=t)
 
     # ---- Material (Input/Output am Schritt) ------------------------------
     mat = [("m_ag", "Silberpaste Ag/AgCl", "Raw Material"), ("m_carb", "Carbonpaste", "Raw Material"), ("m_enz", "Glucoseoxidase (Enzym)", "Raw Material"),
@@ -287,7 +290,7 @@ def o2_analysator(O, o, v):
           ("x_fp", "Funktionsprüfung", "p_end", "e_fp", [], []),
           ("x_fre", "Freigabe Analysator", "p_end", None, [], ["o_bga"])]
     for i, (k, n, p, e_, ins, outs) in enumerate(st, 101):
-        o(k, "Prozessschritt", n, ProcessstepID=f"PS-{i:03d}")
+        o(k, "Prozessschritt", n, ProcessstepID=f"PS-{i:03d}", ProcessstepType=SCHRITTTYP.get(k, "Fertigungsschritt"))
         v(k, "ist Teil von", p)
         if e_:
             v(e_, "führt aus", k)
@@ -297,10 +300,10 @@ def o2_analysator(O, o, v):
             v(k, "erzeugt Output", m_)
     for a, b, t in [("x_pw", "x_pm", STD), ("x_pm", "x_lo2", WARTE), ("x_pm", "x_lglu", WARTE), ("x_lo2", "x_spot", WARTE),
                     ("x_las", "x_ent", STD), ("x_ent", "x_spot", STD), ("x_spot", "x_tro", STD), ("x_tro", "x_aoi", WARTE),
-                    ("x_aoi", "x_dicht", GATE), ("x_dicht", "x_kal", STD), ("x_dicht", "x_lag", STD),
-                    ("x_kal", "x_mon", GATE), ("x_lag", "x_mon", WARTE), ("x_lglu", "x_gd", WARTE), ("x_gd", "x_mon", WARTE),
-                    ("x_mon", "x_fp", STD), ("x_fp", "x_fre", GATE)]:
-        v(a, "führt zu Nachfolger (0:n)", b, ProcessstepType=t)
+                    ("x_aoi", "x_dicht", STD), ("x_dicht", "x_kal", STD), ("x_dicht", "x_lag", STD),
+                    ("x_kal", "x_mon", STD), ("x_lag", "x_mon", WARTE), ("x_lglu", "x_gd", WARTE), ("x_gd", "x_mon", WARTE),
+                    ("x_mon", "x_fp", STD), ("x_fp", "x_fre", STD)]:
+        v(a, "führt zu Nachfolger (0:n)", b, TransitionType=t)
     for i, (k, n, s_, kl, soll, ber, ein_, reg, ue) in enumerate([
             ("y_vol", "Dosiervolumen O2-Spot", "x_spot", "CPP", 4.5, "4.35–4.65", "l", "Closed Loop", "e_cdu"),
             ("y_las", "Laserleistung", "x_las", "PP", 18.5, "18–19", "%", "Closed Loop", "e_las"),
