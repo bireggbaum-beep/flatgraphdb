@@ -29,6 +29,13 @@
     "Dokument"
   ],
   "steckbrief_hinweis": "Kopfzeile über der Tabelle: die eigenen Felder des Bereichs und seine Beziehungen zu diesen Typen (wie unter „Gehört zu“ im Inspektor). Sie bleibt stehen, während der Inspektor das angeklickte Objekt zeigt.",
+  "spaltenwahl": {
+    "Material": [
+      "Prozessschritt",
+      "Prozess"
+    ]
+  },
+  "spaltenwahl_hinweis": "Je Typ die Zieltypen, deren abgeleitete Spalten der Dialog „Spalten …“ direkt anbietet; die übrigen stehen zugeklappt unter „Weitere Spalten“. Typen ohne Eintrag: alle direkt. Angehakte Spalten bleiben immer sichtbar.",
   "fluss": {
     "input": "benötigt Input",
     "output": "erzeugt Output",
