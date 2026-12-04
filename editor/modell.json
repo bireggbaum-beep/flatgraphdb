@@ -664,6 +664,11 @@
                 "Logged"
               ],
               "title": "Kontrollart"
+            },
+            "ParameterReference": {
+              "type": "string",
+              "title": "Referenz",
+              "description": "Wo der Parameter festgelegt oder begründet ist: Dokument in SAP, Retina oder DiaDoc, in der Schreibweise des jeweiligen Systems (freier Text). Ergänzt am 04.12.2026."
             }
           }
         }

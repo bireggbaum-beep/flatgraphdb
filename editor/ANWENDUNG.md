@@ -98,14 +98,17 @@ Ist ein Prozess der Bereich und sind Prozessschritte die Zeilen, schaltet
 Reihenfolge: Schritt, ID, Schritttyp, Equipment, Input, Output, Nachfolger,
 Übergang. Mehrere Einträge mit „;“ trennen.
 
-- **Nachfolger leer** heisst „die nächste Zeile“; **„–“** heisst kein
-  Nachfolger; sonst Namen, auch von Schritten anderer Prozesse, je mit Übergang
-  in [ ], z. B. `Probe kalibrieren; Lagerung O2-Los` oder
-  `Module einsetzen [Wartezeit / Haltezeit]`.
+- Die **nächste Zeile ist immer Nachfolger**; ihr Übergang steht in der Spalte
+  „Übergang“. Eine angefügte oder eingefügte Zeile hängt sich so von selbst in
+  die Kette.
+- **Nachfolger** nennt nur **zusätzliche**, auch Schritte anderer Prozesse, je
+  mit Übergang in [ ], z. B. `Probe kalibrieren` oder
+  `Module einsetzen [Wartezeit / Haltezeit]`. **„–“** heisst: nicht zur
+  nächsten Zeile weiter (parallele Zweige, z. B. `–; Raute D`).
 - **Aus Excel einfügen**: Zeilen in dieser Spaltenreihenfolge einfügen, eine
   Kopfzeile wird erkannt.
 - **Prüfen** zeigt neu, geändert, mit angelegte Equipments und Materialien und
-  Warnungen, etwa eine eingefügte Zeile ohne Vorgänger (zweiter Start). Erst
+  Warnungen, etwa eine Zeile ohne Vorgänger (zweiter Start). Erst
   **Übernehmen** schreibt, alles oder nichts.
 - Equipment, Input, Output und Nachfolger einer Zeile werden **ersetzt**, nicht
   ergänzt. Ein Schritt, der nicht mehr in der Liste steht, bleibt bestehen und

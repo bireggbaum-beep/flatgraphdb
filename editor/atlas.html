@@ -1064,7 +1064,7 @@ function ablaufDialog() {
   if (!zeilen.length) zeilen.push({});
   const s = dialog(`<h3>Ablauf: ${esc(nameVon(prozess))}</h3>
     <div style="font-size:12px;color:var(--gedimmt);margin-bottom:10px">Eine Zeile je Schritt, in Reihenfolge. Mehrere Equipments oder Materialien mit „;“ trennen.
-      <b>Nachfolger</b> leer = nächste Zeile, „–“ = keiner, sonst Namen mit „;“ (auch Schritte anderer Prozesse); ein Übergang je Nachfolger in [ ], z. B. „Montage [Wartezeit / Haltezeit]“.
+      Die <b>nächste Zeile</b> ist immer Nachfolger (ihr Übergang in der Spalte „Übergang“). Unter <b>Nachfolger</b> nur zusätzliche, auch Schritte anderer Prozesse, je mit Übergang in [ ], z. B. „Module einsetzen [Wartezeit / Haltezeit]“; „–“ = nicht zur nächsten Zeile weiter (parallele Zweige).
       Fehlende Equipments und Materialien werden angelegt.</div>
     <div class="raster" id="ab-raster"></div>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="k" id="ab-plus">＋ Zeile</button><button class="k" id="ab-excel">Aus Excel einfügen …</button></div>

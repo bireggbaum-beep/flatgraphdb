@@ -175,9 +175,12 @@ def bauen(ed):
            ("q_t", "Messtemperatur QC", "s_mess", "PP", 25, "23–27", "°C", "Logged", "ps01"),
            ("q_lag", "Lagertemperatur Stabilität", "s_stab", "CPP", 25, "23–27", "°C", "Logged", "kl01"),
            ("q_rf", "Feuchte Stabilität", "s_stab", "CPP", 60, "55–65", "%rH", "Logged", "kl01")]
+    # Referenzen in der Schreibweise des jeweiligen Systems (SAP, Retina, DiaDoc)
+    ref = {"a_rak": "Retina RA-0815 Pos. 12", "a_tag": "DiaDoc PQ-TR-2024-017 Kap. 5.2", "a_dos": "SAP P1U 20489401 PVO 080",
+           "c_lag": "DiaDoc SOP-CL-0042"}
     for i, (k, n, s_, kl, soll, ber, ein_, reg, ue) in enumerate(par, 1):
         o(k, "Parameter", n, ParameterID=f"PAR-{i:03d}", ParameterClass=kl, ParameterTargetValue=soll,
-          ParameterAcceptanceRange=ber, ParameterUnit=ein_, ParameterControlType=reg)
+          ParameterAcceptanceRange=ber, ParameterUnit=ein_, ParameterControlType=reg, **({"ParameterReference": ref[k]} if k in ref else {}))
         v(s_, "definiert", k)
         if ue:
             v(ue, "überwacht/regelt", k)
@@ -310,8 +313,9 @@ def o2_analysator(O, o, v):
             ("y_tro", "Trocknungszeit RT", "x_tro", "CPP", 45, "40–50", "min", "Logged", None),
             ("y_kal", "Kalibriersteigung O2", "x_kal", "CPP", 1.0, "0.95–1.05", "%", "Logged", "e_kal"),
             ("y_fp", "Funktionsprüfung Messabweichung", "x_fp", "CPP", 0, "±2", "%", "Logged", "e_fp")], 101):
+        ref = {"y_vol": "SAP P1U 20489401 PVO 080", "y_kal": "DiaDoc SOP-QC-0881 Anh. B"}
         o(k, "Parameter", n, ParameterID=f"PAR-{i:03d}", ParameterClass=kl, ParameterTargetValue=soll,
-          ParameterAcceptanceRange=ber, ParameterUnit=ein_, ParameterControlType=reg)
+          ParameterAcceptanceRange=ber, ParameterUnit=ein_, ParameterControlType=reg, **({"ParameterReference": ref[k]} if k in ref else {}))
         v(s_, "definiert", k)
         if ue:
             v(ue, "überwacht/regelt", k)

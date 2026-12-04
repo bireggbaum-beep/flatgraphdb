@@ -1204,18 +1204,18 @@ class Editor:
                 u = next((uu for zz, uu in self._nachfolger(v) if zz == s), "")
                 kanten.append({"von": v, "nach": s, "uebergang": u, "schleife": self._ist_schleife(u)})
                 fremd.append({"ref": v, "richtung": "vor", "an": s, "prozess": [namen(p) for p in self.db.get_connected(v, "out", self._art_b("ist Teil von"))]})
-        # Als Liste: Namen, „;“ zwischen mehreren, Übergang in [ ] wenn nicht normal
+        # Als Liste: die nächste Zeile ist immer Nachfolger (ihr Übergang in der Spalte
+        # „Übergang“); „Nachfolger“ nennt nur zusätzliche, je mit Übergang in [ ];
+        # „–“ heisst: nicht zur nächsten Zeile weiter
         zeilen = []
         for i, k in enumerate(knoten):
             naechster = folge[i + 1] if i + 1 < len(folge) else None
             ns = nach[k["ref"]]
-            if ns and [z for z, _u in ns] == [naechster]:
-                nf, ue = "", ns[0][1] or "Normal"
-            elif not ns:
-                nf, ue = ("–" if naechster else ""), ""
-            else:
-                nf = "; ".join(namen(z) + (f" [{u}]" if u and u != "Normal" else "") for z, u in ns)
-                ue = ""
+            weiter = next((u for z, u in ns if z == naechster), None)
+            extra = [namen(z) + (f" [{u}]" if u and u != "Normal" else "") for z, u in ns if z != naechster]
+            if naechster and weiter is None:
+                extra.insert(0, "–")
+            nf, ue = "; ".join(extra), (weiter or "Normal") if weiter is not None else ""
             zeilen.append({"name": k["name"], "id": k["id"], "typ": k["typ"],
                            "equipment": "; ".join(namen(r) for r in k["equipment"]),
                            "input": "; ".join(namen(r) for r in k["input"]),
@@ -1331,23 +1331,26 @@ class Editor:
                 ersetze(ref, {ziel("Equipment", w) for w in liste(z.get("equipment", ""))}, fuehrt, "ein", "Equipment", geaendert)
                 ersetze(ref, {ziel("Material", w) for w in liste(z.get("input", ""))}, self._fl("input"), "aus", "Material", geaendert)
                 ersetze(ref, {ziel("Material", w) for w in liste(z.get("output", ""))}, self._fl("output"), "aus", "Material", geaendert)
-                # Nachfolger: leer = nächste Zeile, „–“ = keiner, sonst Namen mit Übergang in [ ]
+                # Nachfolger: die nächste Zeile immer (ausser „–“ steht in der Zelle), dazu
+                # die genannten, auch aus anderen Prozessen, je mit Übergang in [ ].
+                # So hängt sich eine angefügte oder eingefügte Zeile von selbst in die Kette.
                 soll = {}
                 standard = z.get("uebergang") or "Normal"
-                if z.get("nachfolger") in ("–", "-"):
-                    pass
-                elif z.get("nachfolger"):
-                    for w in liste(z["nachfolger"]):
-                        m = re.match(r"^(.*?)\s*\[(.+)\]$", w)
-                        name, ue = (m.group(1), m.group(2)) if m else (w, standard)
-                        if uebergaenge and ue not in uebergaenge:
-                            raise Fehler(f"Übergang „{ue}“ gibt es nicht. Erlaubt: {', '.join(uebergaenge)}.")
-                        zr = finde(typ_s, name, alle_schritte)
-                        if not zr:
-                            raise Fehler(f"Nachfolger „{name}“ gibt es nicht.")
-                        soll[zr] = ue
-                elif nr < len(refs):
+                eintraege = liste(z.get("nachfolger", ""))
+                ohne_naechste = any(w in ("–", "-") for w in eintraege)
+                if nr < len(refs) and not ohne_naechste:
                     soll[refs[nr]] = standard
+                for w in eintraege:
+                    if w in ("–", "-"):
+                        continue
+                    m = re.match(r"^(.*?)\s*\[(.+)\]$", w)
+                    name, ue = (m.group(1), m.group(2)) if m else (w, standard)
+                    if uebergaenge and ue not in uebergaenge:
+                        raise Fehler(f"Übergang „{ue}“ gibt es nicht. Erlaubt: {', '.join(uebergaenge)}.")
+                    zr = finde(typ_s, name, alle_schritte)
+                    if not zr:
+                        raise Fehler(f"Nachfolger „{name}“ gibt es nicht.")
+                    soll[zr] = ue
                 ist = {}
                 for eid, e in self.db.get_connected_edges(ref, "out", self._fl("folge")):
                     ist[e["target"]] = (eid, e.get("TransitionType", ""))

@@ -441,6 +441,7 @@ PDF_ATTR = {  # Typ: {Eigenschaft: (Beschriftung, Auswahlwerte oder None)}
                   "ParameterControlType": ("Kontrollart", ["Closed Loop", "Logged"])}}
 # Ergänzung (04.12.2026): Qualifizierungsstatus aus SAP am Equipment
 PDF_ATTR["Equipment"]["EquipmentQualificationStatus"] = ("Qualifizierungsstatus", ["PROD", "INIT"])
+PDF_ATTR["Parameter"]["ParameterReference"] = ("Referenz", None)     # Ergänzung 04.12.2026: Dokument, in dem der CPP steht
 # Deutsche Titel statt der englischen aus dem PDF (04.12.2026)
 for _t, _f, _neu in (("Parameter", "ParameterAcceptanceRange", "Toleranz"), ("Plant", "PlantType", "Typ"), ("Medium", "MediumType", "Typ")):
     PDF_ATTR[_t][_f] = (_neu, PDF_ATTR[_t][_f][1])
@@ -730,9 +731,40 @@ check("Ablauf: eingefügte Zeile hängt sich zwischen ihre Nachbarn, gehört zum
 z4 = [dict(z) for z in e.ablauf(O["p_o2"])["zeilen"]]
 nach_dichtung = next(i for i, z in enumerate(z4) if z["name"] == "Dichtung montieren") + 1
 z4.insert(nach_dichtung, {"name": "Endkontrolle O2", "typ": "Prüfung / IPC (Gate)"})
-w4 = e.ablauf_speichern(O["p_o2"], z4, probe=True)["warnungen"]
-check("Ablauf: eine eingefügte Zeile, die die Zeile davor nicht als Nachfolger nennt, wird als zweiter Start gemeldet",
-      any("Endkontrolle O2" in w and "zweiter Start" in w for w in w4), str(w4))
+p4 = e.ablauf_speichern(O["p_o2"], z4, probe=True)
+nf = lambda r: sorted(e.db.get_node(z, readonly=True)["ProcessstepName"] for z, _ in e._nachfolger(r))
+check("Ablauf: die nächste Zeile ist immer Nachfolger, auch wenn die Zeile zusätzliche nennt (eingefügt nach „Dichtung montieren“)",
+      p4["warnungen"] == [] and "Endkontrolle O2" in p4["neu"], str(p4))
+e.ablauf_speichern(O["p_o2"], z4, probe=False)
+ek = next(k["ref"] for k in e.zustand()["knoten"] if k["name"] == "Endkontrolle O2")
+check("Ablauf: eingefügt hängt die Zeile in der Kette, die zusätzlichen Nachfolger bleiben (Kalibrierung)",
+      nf(O["x_dicht"]) == sorted(["Endkontrolle O2", "Probe kalibrieren"]) and nf(ek) == ["Lagerung O2-Los"], str((nf(O["x_dicht"]), nf(ek))))
+z5 = [dict(z) for z in e.ablauf(O["p_o2"])["zeilen"]] + [{"name": "Versand O2-Los"}]
+e.ablauf_speichern(O["p_o2"], z5, probe=False)
+check("Ablauf: am Ende angefügt folgt die Zeile auf die letzte, deren Übergang in den nächsten Prozess bleibt",
+      sorted(nf(O["x_lag"])) == sorted(["Module einsetzen", "Versand O2-Los"]), str(nf(O["x_lag"])))
+z6 = [dict(z) for z in e.ablauf(O["p_o2"])["zeilen"]]
+i6 = next(i for i, z in enumerate(z6) if z["name"] == "Optische Kontrolle")
+z6[i6]["nachfolger"] = "–"
+w6 = e.ablauf_speichern(O["p_o2"], z6, probe=True)["warnungen"]
+check("Ablauf: „–“ heisst nicht zur nächsten Zeile weiter; die Zeile danach wird dann als zweiter Start gemeldet",
+      any(z6[i6 + 1]["name"] in w and "zweiter Start" in w for w in w6), str(w6))
+# Parallele Zweige in einem Prozess: A → B und C, beide → D
+pr_r, _ = e.knoten_anlegen("Prozess", "Rautenprozess", {"ProcessID": "PR-990"})
+e.ablauf_speichern(pr_r, [{"name": "Raute A", "nachfolger": "Raute C"}, {"name": "Raute B", "nachfolger": "–; Raute D"},
+                          {"name": "Raute C"}, {"name": "Raute D"}], probe=False)
+rn = lambda n: next(k["ref"] for k in e.zustand()["knoten"] if k["name"] == n)
+kanten_r = sorted((e.db.get_node(v, readonly=True)["ProcessstepName"], e.db.get_node(z, readonly=True)["ProcessstepName"])
+                  for v in map(rn, ("Raute A", "Raute B", "Raute C", "Raute D")) for z, _ in e._nachfolger(v))
+liste_r = e.ablauf(pr_r)["zeilen"]
+rl_r = e.ablauf_speichern(pr_r, liste_r, probe=True)
+check("Ablauf: parallele Zweige — „–“ trennt B von der nächsten Zeile C, die Liste gibt das so wieder und ändert beim Zurückschreiben nichts",
+      kanten_r == [("Raute A", "Raute B"), ("Raute A", "Raute C"), ("Raute B", "Raute D"), ("Raute C", "Raute D")]
+      and (rl_r["neu"], rl_r["geaendert"], rl_r["warnungen"]) == ([], [], []), str((kanten_r, [z["nachfolger"] for z in liste_r], rl_r)))
+# aufräumen: die beiden Testschritte löschen, die Kette Dichtung → Lagerung aus der Liste wiederherstellen
+for _n in ("Endkontrolle O2", "Versand O2-Los"):
+    e.knoten_loeschen(next(k["ref"] for k in e.zustand()["knoten"] if k["name"] == _n))
+e.ablauf_speichern(O["p_o2"], e.ablauf(O["p_o2"])["zeilen"], probe=False)
 z3 = [z for z in e.ablauf(O["p_o2"])["zeilen"] if z["name"] != "Plasmabehandlung"]
 ue3 = e.ablauf_speichern(O["p_o2"], z3, probe=False)
 check("Ablauf: eine gestrichene Zeile wird gemeldet, der Schritt bleibt, die Kette schliesst sich wieder",
